@@ -8,7 +8,7 @@
 #include <mutex>
 
 #include <aidl/android/hardware/wifi/supplicant/ISupplicantCallback.h>
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 #include <aidl/android/hardware/wifi/supplicant/ISupplicantP2pIfaceCallback.h>
 #endif
 #include <aidl/android/hardware/wifi/supplicant/ISupplicantStaIfaceCallback.h>

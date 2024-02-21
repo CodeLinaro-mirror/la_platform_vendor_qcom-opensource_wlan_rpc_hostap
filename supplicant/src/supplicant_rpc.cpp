@@ -40,7 +40,7 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 #include "p2p_iface.h"
 #endif
 #include "supplicant_rpc.h"
@@ -57,7 +57,7 @@ static const char* kStaIfaceConfOverlayPaths[] = {
     "/apex/com.android.wifi.hal/etc/wifi/wpa_supplicant_overlay.conf",
     "/vendor/etc/wifi/wpa_supplicant_overlay.conf",
 };
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 constexpr char kP2pIfaceConfPath[] =
 	"/data/vendor/wifi/wpa/p2p_supplicant.conf";
 static const char* kP2pIfaceConfOverlayPaths[] = {
@@ -72,7 +72,7 @@ static const char* kTemplateConfPaths[] = {
     "/system/etc/wifi/wpa_supplicant.conf",
 };
 constexpr char kOldStaIfaceConfPath[] = "/data/misc/wifi/wpa_supplicant.conf";
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 constexpr char kOldP2pIfaceConfPath[] = "/data/misc/wifi/p2p_supplicant.conf";
 #endif
 constexpr mode_t kConfigFileMode = S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP;
@@ -215,7 +215,7 @@ ndk::ScopedAStatus SupplicantRpc::addP2pInterface(
 	const std::string& in_name,
 	std::shared_ptr<ISupplicantP2pIface>* _aidl_return)
 {
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	return ValidateAndCall(
 		this, SupplicantStatusCode::FAILURE_IFACE_INVALID,
 		&SupplicantRpc::addP2pInterfaceInternal, _aidl_return, in_name);
@@ -229,7 +229,7 @@ ndk::ScopedAStatus SupplicantRpc::getP2pInterface(
 	const std::string& in_name,
 	std::shared_ptr<ISupplicantP2pIface>* _aidl_return)
 {
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	return ValidateAndCall(
 		this, SupplicantStatusCode::FAILURE_IFACE_INVALID,
 		&SupplicantRpc::getP2pInterfaceInternal, _aidl_return, in_name);
@@ -366,7 +366,7 @@ ndk::ScopedAStatus SupplicantRpc::terminate()
 	return status;
 }
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 std::pair<std::shared_ptr<ISupplicantP2pIface>, ndk::ScopedAStatus>
 SupplicantRpc::addP2pInterfaceInternal(const std::string& name)
 {

@@ -92,7 +92,7 @@ public:
 
 private:
 	// Corresponding worker functions for the AIDL methods.
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	std::pair<std::shared_ptr<ISupplicantP2pIface>, ndk::ScopedAStatus>
 		addP2pInterfaceInternal(const std::string& name);
 	std::pair<std::shared_ptr<ISupplicantP2pIface>, ndk::ScopedAStatus>

@@ -46,7 +46,7 @@
 
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_client.h"
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 #include "vendorsta_iface.h"
 #endif
 
@@ -212,7 +212,7 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 using ::aidl::vendor::qti::hardware::wifi::supplicant::VendorStaIface;
 using ::aidl::vendor::qti::hardware::wifi::supplicant::SupplicantVendor;
 using ::aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIfaceCallback;
@@ -273,7 +273,7 @@ int AidlRpcManager::registerAidlService()
 	return 0;
 }
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 int AidlRpcManager::registerVendorAidlService()
 {
 	// Create the main aidl service object and register it.
@@ -295,7 +295,7 @@ int AidlRpcManager::registerVendorAidlService()
 int AidlRpcManager::registerInterface(IfaceType type,
 	const std::string& ifname, int32_t instance_id)
 {
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	if (type == IfaceType::P2P) {
 		if (addAidlObjectToMap<P2pIface>(
 			ifname,
@@ -324,7 +324,7 @@ int AidlRpcManager::registerInterface(IfaceType type,
 	sta_iface_callbacks_map_[ifname] =
 		std::vector<std::shared_ptr<ISupplicantStaIfaceCallback>>();
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 	if (addAidlObjectToMap<VendorStaIface>(
 		ifname,
 		ndk::SharedRefBase::make<VendorStaIface>(ifname, instance_id),
@@ -352,7 +352,7 @@ int AidlRpcManager::unregisterInterface(IfaceType type,
 {
 	int ret;
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	if (type == IfaceType::P2P) {
 		ret = removeAidlObjectFromMap(ifname, p2p_iface_object_map_);
 		if (!ret)
@@ -367,7 +367,7 @@ int AidlRpcManager::unregisterInterface(IfaceType type,
 		ret = removeAllCallbackAidlObjectsFromMap(
 				death_notifier_, ifname,
 				sta_iface_callbacks_map_);
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 	ret = removeAidlObjectFromMap(ifname, vendor_sta_iface_object_map_);
 	if (!ret)
 		ret = removeAllCallbackAidlObjectsFromMap(
@@ -394,7 +394,7 @@ int AidlRpcManager::registerNetwork(IfaceType type,
 	// Generate the key to be used to lookup the network.
 	const std::string key = getNetworkObjectMapKey(ifname, network_id);
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	if (type == IfaceType::P2P) {
 		if (addAidlObjectToMap<P2pNetwork>(key,
 			ndk::SharedRefBase::make<P2pNetwork>(ifname, network_id),
@@ -431,7 +431,7 @@ int AidlRpcManager::unregisterNetwork(IfaceType type,
 	// Generate the key to be used to lookup the network.
 	const std::string key = getNetworkObjectMapKey(ifname, network_id);
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	if (type == IfaceType::P2P) {
 		if (removeAidlObjectFromMap(key, p2p_network_object_map_)) {
 			ALOGE("Failed to unregister P2P network %s "
@@ -482,7 +482,7 @@ void AidlRpcManager::callWithEachStaNetworkCallback(const std::string &name,
 	callWithEachCallback(name, method, sta_network_callbacks_map_);
 }
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 void AidlRpcManager::callWithEachP2pIfaceCallback(const std::string &ifname,
 	const std::function<ndk::ScopedAStatus(
 		std::shared_ptr<ISupplicantP2pIfaceCallback>)> &method)
@@ -615,7 +615,7 @@ int AidlRpcManager::addStaNetworkCallbackAidlObject(
 		death_notifier_, key, callback, sta_network_callbacks_map_);
 }
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 int AidlRpcManager::getVendorStaIfaceAidlObjectByIfname(
 	const std::string &ifname,
 	std::shared_ptr<ISupplicantVendorStaIface> *iface_object)
@@ -641,7 +641,7 @@ int AidlRpcManager::addVendorStaIfaceCallbackAidlObject(
 }
 #endif
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 /**
  * Finds the correct |wpa_supplicant| object for P2P notifications
  *
@@ -743,7 +743,7 @@ void AidlRpcManager::removeStaNetworkCallbackAidlObject(
 		key, callback, sta_network_callbacks_map_);
 }
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 /**
  * Removes the provided vendor iface callback aidl object reference from
  * our interface vendor callback list.

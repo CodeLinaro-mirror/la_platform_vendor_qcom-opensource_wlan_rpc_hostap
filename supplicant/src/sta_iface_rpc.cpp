@@ -47,7 +47,7 @@ namespace {
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 using aidl::android::hardware::wifi::supplicant::BtCoexistenceMode;
 using aidl::android::hardware::wifi::supplicant::ConnectionCapabilities;
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 using aidl::android::hardware::wifi::supplicant::DppCurve;
 using aidl::android::hardware::wifi::supplicant::DppResponderBootstrapInfo;
 #endif
@@ -629,26 +629,26 @@ std::pair<IfaceType, ndk::ScopedAStatus> StaIfaceRpc::getTypeInternal()
 
 ndk::ScopedAStatus StaIfaceRpc::filsHlpFlushRequestInternal()
 {
-#ifdef CONFIG_FILS
+#ifdef CONFIG_RPC_FILS
 	std::vector<uint8_t> payload;
 	std::vector<uint8_t> response;
 
 	ADD_INT32_TO_VECTOR(instance_id_, payload);
 
-	return SupplicantSendMsgAndRecvReplyStatus(
+	return SupplicantSendMessageAndRecvReplyStatus(
 		SUPPLICANT_STA_IFACE_FILS_HLP_FLUSH_REQUEST_REQ, payload,
 		&SupplicantStaIfaceParseSupplicantStaIfaceCfm);
 
-#else /* CONFIG_FILS */
+#else /* CONFIG_RPC_FILS */
 	return SupplicantCreateStatus(
 		SupplicantStatusCode::FAILURE_UNSUPPORTED);
-#endif /* CONFIG_FILS */
+#endif /* CONFIG_RPC_FILS */
 }
 
 ndk::ScopedAStatus StaIfaceRpc::filsHlpAddRequestInternal(
 	const std::vector<uint8_t> &dst_mac, const std::vector<uint8_t> &pkt)
 {
-#ifdef CONFIG_FILS
+#ifdef CONFIG_RPC_FILS
 	if (dst_mac.size() != ETH_ALEN || !pkt.size())
 		return SupplicantCreateStatus(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
@@ -663,10 +663,10 @@ ndk::ScopedAStatus StaIfaceRpc::filsHlpAddRequestInternal(
 
 	ADD_INT32_TO_VECTOR(instance_id_, payload);
 
-	return SupplicantSendMsgAndRecvReplyStatus(
+	return SupplicantSendMessageAndRecvReplyStatus(
 		SUPPLICANT_STA_IFACE_FILS_HLP_ADD_REQUEST_REQ, payload,
 		&SupplicantStaIfaceParseSupplicantStaIfaceCfm);
-#endif /* CONFIG_FILS */
+#endif /* CONFIG_RPC_FILS */
 	return SupplicantCreateStatus(
 		SupplicantStatusCode::FAILURE_UNSUPPORTED);
 }
@@ -1176,7 +1176,7 @@ ndk::ScopedAStatus StaIfaceRpc::setCountryCodeInternal(
 ndk::ScopedAStatus StaIfaceRpc::startWpsRegistrarInternal(
 	const std::vector<uint8_t> &bssid, const std::string &pin)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	if (bssid.size() != ETH_ALEN)
 		return SupplicantCreateStatus(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
@@ -1204,7 +1204,7 @@ ndk::ScopedAStatus StaIfaceRpc::startWpsRegistrarInternal(
 ndk::ScopedAStatus StaIfaceRpc::startWpsPbcInternal(
 		const std::vector<uint8_t> &bssid)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	if (bssid.size() != ETH_ALEN)
 		return SupplicantCreateStatus(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
@@ -1231,7 +1231,7 @@ ndk::ScopedAStatus StaIfaceRpc::startWpsPbcInternal(
 ndk::ScopedAStatus StaIfaceRpc::startWpsPinKeypadInternal(
 		const std::string &pin)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeStartWpsPinKeypadReq(pin, payload)) {
 		ALOGE("Serialize start WPS Pin Key Pad request fail");
@@ -1254,7 +1254,7 @@ ndk::ScopedAStatus StaIfaceRpc::startWpsPinKeypadInternal(
 std::pair<std::string, ndk::ScopedAStatus>
 StaIfaceRpc::startWpsPinDisplayInternal(const std::vector<uint8_t> &bssid)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	if (bssid.size() != ETH_ALEN)
 		return {"",
 			SupplicantCreateStatus(
@@ -1277,7 +1277,7 @@ StaIfaceRpc::startWpsPinDisplayInternal(const std::vector<uint8_t> &bssid)
 	if (!status.isOk())
 		ALOGE("RPC: start WPS PIN Display fail");
 
-	return {misc_utils::convertWpsPinToString(param.result), status};
+	return {param.result, std::move(status)};
 #endif
 	return {"",
 		SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
@@ -1285,7 +1285,7 @@ StaIfaceRpc::startWpsPinDisplayInternal(const std::vector<uint8_t> &bssid)
 
 ndk::ScopedAStatus StaIfaceRpc::cancelWpsInternal()
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
@@ -1302,7 +1302,7 @@ ndk::ScopedAStatus StaIfaceRpc::cancelWpsInternal()
 ndk::ScopedAStatus StaIfaceRpc::setWpsDeviceNameInternal(
 	const std::string &name)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsDeviceNameReq(name, payload)) {
 		ALOGE("Serialize set WPS Device Name request fail");
@@ -1325,7 +1325,7 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsDeviceNameInternal(
 ndk::ScopedAStatus StaIfaceRpc::setWpsDeviceTypeInternal(
 	const std::vector<uint8_t> &type)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsDeviceTypeReq(type, payload)) {
 		ALOGE("Serialize set WPS Device type request fail");
@@ -1348,7 +1348,7 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsDeviceTypeInternal(
 ndk::ScopedAStatus StaIfaceRpc::setWpsManufacturerInternal(
 	const std::string &manufacturer)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsManufacturerReq(
 		manufacturer, payload)) {
@@ -1372,7 +1372,7 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsManufacturerInternal(
 ndk::ScopedAStatus StaIfaceRpc::setWpsModelNameInternal(
 	const std::string &model_name)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsModelNameReq(
 		model_name, payload)) {
@@ -1396,7 +1396,7 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsModelNameInternal(
 ndk::ScopedAStatus StaIfaceRpc::setWpsModelNumberInternal(
 	const std::string &model_number)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsModelNumberReq(
 		model_number, payload)) {
@@ -1420,7 +1420,7 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsModelNumberInternal(
 ndk::ScopedAStatus StaIfaceRpc::setWpsSerialNumberInternal(
 	const std::string &serial_number)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsSerialNumberReq(
 		serial_number, payload)) {
@@ -1444,7 +1444,7 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsSerialNumberInternal(
 ndk::ScopedAStatus StaIfaceRpc::setWpsConfigMethodsInternal(
 		WpsConfigMethods config_methods)
 {
-#ifdef CONFIG_WPS
+#ifdef CONFIG_RPC_WPS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetWpsConfigMethodsReq(
 		config_methods, payload)) {
@@ -1550,12 +1550,12 @@ ndk::ScopedAStatus StaIfaceRpc::enableAutoReconnectInternal(bool enable)
 std::pair<uint32_t, ndk::ScopedAStatus>
 StaIfaceRpc::addDppPeerUriInternal(const std::string& uri)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeAddDppPeerUriReq(uri, payload)) {
 		ALOGE("Serialize add dpp peer uri request fail");
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_ARGS_INVALID);
+		return {-1, SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
 	ADD_INT32_TO_VECTOR(instance_id_, payload);
@@ -1566,7 +1566,7 @@ StaIfaceRpc::addDppPeerUriInternal(const std::string& uri)
 	if (!status.isOk())
 		ALOGE("RPC: add dpp peer uri fail");
 
-	return {param.result, status};
+	return {param.result, std::move(status)};
 #endif
 	return {-1, 
 		SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
@@ -1574,7 +1574,7 @@ StaIfaceRpc::addDppPeerUriInternal(const std::string& uri)
 
 ndk::ScopedAStatus StaIfaceRpc::removeDppUriInternal(uint32_t bootstrap_id)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeRemoveDppUriReq(
 		bootstrap_id, payload)) {
@@ -1602,14 +1602,14 @@ StaIfaceRpc::startDppConfiguratorInitiatorInternal(
 	const std::string& psk, DppNetRole net_role, DppAkm security_akm,
 	const std::vector<uint8_t> &privEcKey)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeStartDppConfiguratorInitiatorReq(
 		peer_bootstrap_id, own_bootstrap_id, ssid, password, psk,
 		net_role, security_akm, privEcKey, payload)) {
 		ALOGE("Serialize start dpp configurator initiator request fail");
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_ARGS_INVALID);
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
 	ADD_INT32_TO_VECTOR(instance_id_, payload);
@@ -1621,7 +1621,7 @@ StaIfaceRpc::startDppConfiguratorInitiatorInternal(
 	if (!status.isOk())
 		ALOGE("RPC: start dpp configurator initiator fail");
 
-	return {param.result, status};
+	return {std::move(param.result), std::move(status)};
 #endif
 	return {std::vector<uint8_t>(),
 		SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
@@ -1629,7 +1629,7 @@ StaIfaceRpc::startDppConfiguratorInitiatorInternal(
 
 ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeInitiatorInternal(
 	uint32_t peer_bootstrap_id, uint32_t own_bootstrap_id) {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeStartDppEnrolleeInitiatorReq(
 		peer_bootstrap_id, own_bootstrap_id, payload)) {
@@ -1652,7 +1652,7 @@ ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeInitiatorInternal(
 
 ndk::ScopedAStatus StaIfaceRpc::stopDppInitiatorInternal()
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
@@ -1673,7 +1673,7 @@ StaIfaceRpc::generateDppBootstrapInfoForResponderInternal(
 	const std::string& device_info, DppCurve curve)
 {
 	DppResponderBootstrapInfo bootstrap_info;
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeGenerateDppBootstrapInfoForResponderReq(
 		mac_address, device_info, curve, payload)) {
@@ -1692,7 +1692,7 @@ StaIfaceRpc::generateDppBootstrapInfoForResponderInternal(
 	if (!status.isOk())
 		ALOGE("RPC: gen dpp bootstrap info for responder fail");
 
-	return {param.result, status};
+	return {param.result, std::move(status)};
 #else
 	return {bootstrap_info,
 		SupplicantCreateStatus(
@@ -1703,7 +1703,7 @@ StaIfaceRpc::generateDppBootstrapInfoForResponderInternal(
 ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeResponderInternal(
 	uint32_t listen_channel)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeStartDppEnrolleeResponderReq(
 		listen_channel, payload)) {
@@ -1729,7 +1729,7 @@ ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeResponderInternal(
 ndk::ScopedAStatus StaIfaceRpc::stopDppResponderInternal(
 	uint32_t own_bootstrap_id)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeStopDppResponderReq(
 		own_bootstrap_id, payload)) {
@@ -1755,9 +1755,9 @@ ndk::ScopedAStatus StaIfaceRpc::stopDppResponderInternal(
 ndk::ScopedAStatus StaIfaceRpc::generateSelfDppConfigurationInternal(
 	const std::string& ssid, const std::vector<uint8_t> &privEcKey)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	if (ssid.empty() || privEcKey.empty()) {
-		ALOGE("DPP generate self config failed. ssid/key empty";
+		ALOGE("DPP generate self config failed. ssid/key empty");
 		return SupplicantCreateStatus(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
@@ -1819,7 +1819,7 @@ StaIfaceRpc::getWpaDriverCapabilitiesInternal()
 
 ndk::ScopedAStatus StaIfaceRpc::setMboCellularDataStatusInternal(bool available)
 {
-#ifdef CONFIG_MBO
+#ifdef CONFIG_RPC_MBO
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaIfaceSerializeSetMboCellularDataStatusReq(
 		available, payload)) {

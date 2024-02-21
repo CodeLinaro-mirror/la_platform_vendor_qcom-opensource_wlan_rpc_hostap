@@ -38,25 +38,25 @@
 #include <map>
 #include <string>
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 #include <aidl/android/hardware/wifi/supplicant/ISupplicantP2pIfaceCallback.h>
 #endif
 #include <aidl/android/hardware/wifi/supplicant/ISupplicantStaIfaceCallback.h>
 #include <aidl/android/hardware/wifi/supplicant/ISupplicantStaNetworkCallback.h>
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 #include <aidl/vendor/qti/hardware/wifi/supplicant/ISupplicantVendor.h>
 #include <aidl/vendor/qti/hardware/wifi/supplicant/ISupplicantVendorStaIface.h>
 #include <aidl/vendor/qti/hardware/wifi/supplicant/ISupplicantVendorStaIfaceCallback.h>
 #endif
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 #include "p2p_iface.h"
 #include "p2p_network.h"
 #endif
 #include "sta_iface_rpc.h"
 #include "sta_network_rpc.h"
 #include "supplicant_rpc.h"
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 #include "vendorsta_iface_rpc.h"
 #include "supplicant_vendor_rpc.h"
 #endif
@@ -67,7 +67,7 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 using aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIfaceCallback;
 using aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIface;
 using aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendor;
@@ -107,7 +107,7 @@ public:
 	void callWithEachStaNetworkCallback(const std::string &name,
 		const std::function<::ndk::ScopedAStatus(
 			std::shared_ptr<ISupplicantStaNetworkCallback>)> &method);
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	void callWithEachP2pIfaceCallback(const std::string &ifname,
 		const std::function<ndk::ScopedAStatus(
 			std::shared_ptr<ISupplicantP2pIfaceCallback>)> &method);
@@ -142,7 +142,7 @@ public:
 		const std::shared_ptr<INonStandardCertCallback> &callback);
 	ssize_t getCertificate(const char* alias, uint8_t** value);
 	ssize_t listAliases(const char *prefix, char ***aliases);
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 	int registerVendorAidlService(struct wpa_global *global);
 	int getVendorStaIfaceAidlObjectByIfname(
 		const std::string &ifname,
@@ -158,7 +158,7 @@ private:
 	AidlRpcManager(const AidlRpcManager &) = default;
 	AidlRpcManager &operator=(const AidlRpcManager &) = default;
 
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	struct wpa_supplicant *getTargetP2pIfaceForGroup(
 		struct wpa_supplicant *wpa_s);
 	void removeP2pIfaceCallbackAidlObject(
@@ -173,7 +173,7 @@ private:
 	void removeStaNetworkCallbackAidlObject(
 		const std::string &ifname, int network_id,
 		const std::shared_ptr<ISupplicantStaNetworkCallback> &callback);
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 	void removeVendorStaIfaceCallbackAidlObject(
 		const std::string &ifname,
 		const std::shared_ptr<ISupplicantVendorStaIfaceCallback> &callback);
@@ -190,7 +190,7 @@ private:
 	AIBinder_DeathRecipient* death_notifier_;
 	// The main aidl service object.
 	std::shared_ptr<SupplicantRpc> supplicant_object_;
-#ifdef CONFIG_P2P
+#ifdef CONFIG_RPC_P2P
 	// Map of all the P2P interface specific aidl objects controlled by
 	// wpa_supplicant. This map is keyed in by the corresponding
 	// |ifname|.
@@ -238,7 +238,7 @@ private:
 	// NonStandardCertCallback registered by the client.
 	std::shared_ptr<INonStandardCertCallback> non_standard_cert_callback_;
 
-#ifdef CONFIG_USE_VENDOR_AIDL
+#ifdef CONFIG_RPC_VENDOR_AIDL
 	std::shared_ptr<SupplicantVendor> supplicantvendor_object_;
         // Map of all the STA interface specific aidl objects controlled by
         // wpa_supplicant. This map is keyed in by the corresponding

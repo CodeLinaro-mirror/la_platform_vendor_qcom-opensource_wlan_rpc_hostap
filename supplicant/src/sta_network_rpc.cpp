@@ -114,10 +114,10 @@ constexpr uint32_t kEapMethodMax =
 constexpr uint32_t kEapPhase2MethodMax =
 	static_cast<uint32_t>(EapPhase2Method::AKA_PRIME) + 1;
 
-#ifdef CONFIG_WAPI_INTERFACE
+#ifdef CONFIG_RPC_WAPI_INTERFACE
 std::string dummyWapiCertSuite;
 std::vector<uint8_t> dummyWapiPsk;
-#endif /* CONFIG_WAPI_INTERFACE */
+#endif /* CONFIG_RPC_WAPI_INTERFACE */
 
 #define STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id, netwotk_id, payload) \
 	ADD_INT32_TO_VECTOR((sta_iface_id), (payload)); \
@@ -947,7 +947,7 @@ ndk::ScopedAStatus StaNetworkRpc::setBssidInternal(
 ndk::ScopedAStatus StaNetworkRpc::setDppKeysInternal(
 	const DppConnectionKeys& keys)
 {
-#ifdef CONFIG_DPP
+#ifdef CONFIG_RPC_DPP
 	if (keys.connector.empty() || keys.cSign.empty() ||
 		keys.netAccessKey.empty())
 		return SupplicantCreateStatus(
@@ -1550,7 +1550,7 @@ ndk::ScopedAStatus StaNetworkRpc::setUpdateIdentifierInternal(uint32_t id)
 ndk::ScopedAStatus StaNetworkRpc::setWapiCertSuiteInternal(
 	const std::string &suite)
 {
-#ifdef CONFIG_WAPI_INTERFACE
+#ifdef CONFIG_RPC_WAPI_INTERFACE
 	dummyWapiCertSuite = suite;
 	return ndk::ScopedAStatus::ok();
 #else
@@ -1562,7 +1562,7 @@ ndk::ScopedAStatus StaNetworkRpc::setWapiCertSuiteInternal(
 ndk::ScopedAStatus StaNetworkRpc::setWapiPskInternal(
 	const std::vector<uint8_t> &psk)
 {
-#ifdef CONFIG_WAPI_INTERFACE
+#ifdef CONFIG_RPC_WAPI_INTERFACE
 	// Dummy implementation
 	dummyWapiPsk = psk;
 	return ndk::ScopedAStatus::ok();
@@ -2015,7 +2015,7 @@ StaNetworkRpc::getWpsNfcConfigurationTokenInternal()
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getWapiCertSuiteInternal()
 {
-#ifdef CONFIG_WAPI_INTERFACE
+#ifdef CONFIG_RPC_WAPI_INTERFACE
 	// Dummy implementation
 	return {dummyWapiCertSuite, ndk::ScopedAStatus::ok()};
 #else
@@ -2027,7 +2027,7 @@ StaNetworkRpc::getWapiCertSuiteInternal()
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getWapiPskInternal()
 {
-#ifdef CONFIG_WAPI_INTERFACE
+#ifdef CONFIG_RPC_WAPI_INTERFACE
 	// Dummy implementation
 	return {dummyWapiPsk, ndk::ScopedAStatus::ok()};
 #else
@@ -2550,7 +2550,7 @@ ndk::ScopedAStatus StaNetworkRpc::setRoamingConsortiumSelectionInternal(
 
 ndk::ScopedAStatus StaNetworkRpc::setEapErpInternal(bool enable)
 {
-#ifdef CONFIG_FILS
+#ifdef CONFIG_RPC_FILS
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaNetworkSerializeSetEapErpReq(enable, payload)) {
 		ALOGE("Serialize set eap erp request fail");
@@ -2566,9 +2566,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapErpInternal(bool enable)
 		ALOGE("RPC: set eap erp fail");
 
 	return status;
-#else /* CONFIG_FILS */
+#else /* CONFIG_RPC_FILS */
 	return SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN);
-#endif /* CONFIG_FILS */
+#endif /* CONFIG_RPC_FILS */
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setSaeH2eModeInternal(SaeH2eMode mode)
@@ -2592,7 +2592,7 @@ ndk::ScopedAStatus StaNetworkRpc::setSaeH2eModeInternal(SaeH2eMode mode)
 
 ndk::ScopedAStatus StaNetworkRpc::enableSaePkOnlyModeInternal(bool enable)
 {
-#ifdef CONFIG_SAE_PK
+#ifdef CONFIG_RPC_SAE_PK
 	std::vector<uint8_t> payload;
 	if (!SupplicantStaNetworkSerializeEnableSaePkOnlyModeReq(
 		enable, payload)) {
