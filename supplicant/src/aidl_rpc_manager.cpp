@@ -220,6 +220,8 @@ using ::aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIface
 
 AidlRpcManager *AidlRpcManager::instance_ = NULL;
 
+AidlRpcManager::AidlRpcManager() : state_(RpcState::STOPPED) {}
+
 AidlRpcManager *AidlRpcManager::getInstance()
 {
 	if (!instance_)
@@ -233,31 +235,69 @@ void AidlRpcManager::destroyInstance()
 		instance_->stopRpcClient();
 
 		delete instance_;
+
+		instance_ = NULL;
 	}
 
-	instance_ = NULL;
+	/* Call onDeath to terminate service */
+	onDeath(NULL);
 }
 
 int AidlRpcManager::startRpcClient()
 {
-	ALOGI("Starting RPC Client");
+	ALOGI("RPC client starting");
 
-	SupplicantStartRpcClient();
+	if (state_ != RpcState::STOPPED) {
+		ALOGI("RPC client already started.");
+		return 0;
+	}
+
+	if (SupplicantStartRpcClient()) {
+		ALOGE("RPC client start fail.");
+		return -1;
+	}
+
+	state_ = RpcState::STARTED;
+
+	ALOGI("RPC client started");
 
 	return 0;
 }
 
 void AidlRpcManager::stopRpcClient()
 {
-	ALOGI("Stopping RPC Client");
+	if (state_ == RpcState::STOPPED) {
+		ALOGI("RPC client already stopped.");
+		return;
+	}
+
+	ALOGI("RPC client stopping");
 
 	SupplicantStopRpcClient();
+
+	state_ = RpcState::STOPPED;
+
+	ALOGI("RPC client stopped.");
+}
+
+void AidlRpcManager::rpcConnectionHandler(bool available)
+{
+	if (available) {
+		ALOGI("RPC client connection available.");
+		if (state_ == RpcState::STARTED) {
+			registerAidlService();
+			state_ = RpcState::AVAILABLE;
+		}
+	} else {
+		ALOGI("RPC client connection unavailable.");
+		/* TODO : handle state : availbale -> unavailable */
+	}
 }
 
 int AidlRpcManager::registerAidlService()
 {
 	// Create the main aidl service object and register it.
-	ALOGI("Starting AIDL supplicant");
+	ALOGI("Starting AIDL supplicant rpc service");
 	ALOGI("Interface version: %d", ISupplicant::version);
 
 	supplicant_object_ = ndk::SharedRefBase::make<SupplicantRpc>();
@@ -277,7 +317,7 @@ int AidlRpcManager::registerAidlService()
 int AidlRpcManager::registerVendorAidlService()
 {
 	// Create the main aidl service object and register it.
-	ALOGI("Starting vendor AIDL supplicant");
+	ALOGI("Starting vendor AIDL supplicant rpc");
 	supplicantvendor_object_ = ndk::SharedRefBase::make<SupplicantVendor>();
 	std::string instance =
 		std::string() + SupplicantVendor::descriptor + "/default";

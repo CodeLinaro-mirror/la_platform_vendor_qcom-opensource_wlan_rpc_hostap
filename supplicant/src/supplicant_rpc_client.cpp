@@ -9,8 +9,11 @@
 #include <someip_common_def.h>
 #include <utils/Log.h>
 
+#include "aidl_rpc_manager.h"
 #include "supplicant_rpc_client.h"
 #include "supplicant_rpc_message.h"
+
+using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 
 #define MAX_SOMEIP_START_TIMEOUT_IN_SEC		60
 #define WAIT_REPLY_TIMEOUT_MICROSECOND		500
@@ -23,6 +26,13 @@
 static SomeipRegisterInfo client_info;
 static std::shared_ptr<std::thread> supplicant_rpc_client_thread_t;
 
+static void SupplicantRpcConnectionHandler(bool available)
+{
+	AidlRpcManager *manager = AidlRpcManager::getInstance();
+	if (manager)
+		manager->rpcConnectionHandler(available);
+}
+
 static bool SupplicantInitRpcClient()
 {
 	client_info.context.app_name = SUPPLICANT_SOMEIP_CLINET_NAME;
@@ -34,6 +44,7 @@ static bool SupplicantInitRpcClient()
 	client_info.context.event_id_number = SupplicantGetEventCount();
 
 	client_info.dataCallback = &SupplicantRecvMessageHandler;
+	client_info.availableCallback = &SupplicantRpcConnectionHandler;
 
 	return someip_init(&client_info);
 }
@@ -64,16 +75,18 @@ static void SupplicantRpcClientThreadHandler()
 	}
 }
 
-void SupplicantStartRpcClient()
+int SupplicantStartRpcClient()
 {
 	if (!SupplicantInitRpcClient()) {
 		ALOGE("Can't initialize application %s",
 		      SUPPLICANT_SOMEIP_CLINET_NAME);
-		return;
+		return -1;
 	}
 
 	supplicant_rpc_client_thread_t =
 		std::make_shared<std::thread>(&SupplicantRpcClientThreadHandler);
+
+	return 0;
 }
 void SupplicantStopRpcClient()
 {

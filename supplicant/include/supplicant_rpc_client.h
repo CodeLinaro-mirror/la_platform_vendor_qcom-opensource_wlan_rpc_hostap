@@ -6,7 +6,7 @@
 #ifndef SUPPLICANT_RPC_CLIENT_H
 #define SUPPLICANT_RPC_CLIENT_H
 
-void SupplicantStartRpcClient();
+int SupplicantStartRpcClient();
 
 void SupplicantStopRpcClient();
 

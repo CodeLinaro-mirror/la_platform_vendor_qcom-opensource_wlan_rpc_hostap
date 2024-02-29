@@ -89,6 +89,7 @@ public:
 
 	int startRpcClient();
 	void stopRpcClient();
+	void rpcConnectionHandler(bool available);
 
 	int registerAidlService();
 	int registerInterface(IfaceType type, const std::string& ifname,
@@ -153,7 +154,7 @@ public:
 #endif
 
 private:
-	AidlRpcManager() = default;
+	AidlRpcManager();
 	~AidlRpcManager() = default;
 	AidlRpcManager(const AidlRpcManager &) = default;
 	AidlRpcManager &operator=(const AidlRpcManager &) = default;
@@ -183,6 +184,9 @@ private:
 		const std::function<ndk::ScopedAStatus(
 		std::shared_ptr<ISupplicantVendorStaIfaceCallback>)> &method);
 #endif
+
+	enum class RpcState {STOPPED, STARTED, AVAILABLE};
+	RpcState state_;
 
 	// Singleton instance of this class.
 	static AidlRpcManager *instance_;

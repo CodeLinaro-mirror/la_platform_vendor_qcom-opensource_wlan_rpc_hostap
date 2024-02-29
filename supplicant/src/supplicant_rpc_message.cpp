@@ -804,6 +804,6 @@ void SupplicantRecvMessageHandler(uint16_t method_id, uint8_t* data, size_t leng
 		SupplicantRecvNonStandardRequest(method_id, data, length);
 		break;
 	default:
-		ALOGE("%s: Received unsupported message id 0x%x", method_id);
+		ALOGE("Received unsupported message id 0x%x", method_id);
 	}
 }
