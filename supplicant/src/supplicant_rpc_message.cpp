@@ -35,13 +35,6 @@ static std::condition_variable condition;
 static uint16_t current_request_id;
 static vector<uint8_t> reply_message;
 
-enum SupplicantMessageType {
-	SUPPLICANT_MSG_TYPE_INVALID,
-	SUPPLICANT_MSG_TYPE_EVENT,
-	SUPPLICANT_MSG_TYPE_RESPONSE,
-	SUPPLICANT_MSG_TYPE_NON_STANDARD_REQUEST
-};
-
 static bool SupplicantStaIfaceParseInstanceId(uint8_t *data,
 	size_t length, int32_t& sta_iface_id)
 {
@@ -652,67 +645,90 @@ static void SupplicantRpcStaNetworkEventPermanentIdReqDenied(uint8_t *data,
 		&ISupplicantStaNetworkCallback::onPermanentIdReqDenied);
 }
 
-static std::map<uint16_t, event_handler> event_handler_map = {
-	/* Supplicant Sta Iface Events */
-	{SUPPLICANT_STA_IFACE_ON_ANQP_QUERY_DONE_IND, &SupplicantRpcStaIfaceEventAnqpQueryDone},
-	{SUPPLICANT_STA_IFACE_ON_ASSOCIATION_REJECTED_IND, &SupplicantRpcStaIfaceEventAssociationRejected},
-	{SUPPLICANT_STA_IFACE_ON_AUTHENTICATION_TIMEOUT_IND, &SupplicantRpcStaIfaceEventAuthenticationTimeout},
-	{SUPPLICANT_STA_IFACE_ON_AUXILIARY_SUPPLICANT_EVENT_IND, &SupplicantRpcStaIfaceEventAuxiliarySupplicantEvent},
-	{SUPPLICANT_STA_IFACE_ON_BSS_TM_HANDLING_DONE_IND, &SupplicantRpcStaIfaceEventBssTmHandlingDone},
-	{SUPPLICANT_STA_IFACE_ON_BSSID_CHANGED_IND, &SupplicantRpcStaIfaceEventBssidChanged},
-	{SUPPLICANT_STA_IFACE_ON_DISCONNECTED_IND, &SupplicantRpcStaIfaceEventDisconnected},
-	{SUPPLICANT_STA_IFACE_ON_DPP_FAILURE_IND, &SupplicantRpcStaIfaceEventDppFailure},
-	{SUPPLICANT_STA_IFACE_ON_DPP_PROGRESS_IND, &SupplicantRpcStaIfaceEventDppProgress},
-	{SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_IND, &SupplicantRpcStaIfaceEventDppSuccess},
-	/* {SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_CONFIG_RECEIVED_IND, &SupplicantRpcStaIfaceEventDppSuccessConfigReceived}, */
-	{SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_CONFIG_SENT_IND, &SupplicantRpcStaIfaceEventDppSuccessConfigSent},
-	{SUPPLICANT_STA_IFACE_ON_EAP_FAILURE_IND, &SupplicantRpcStaIfaceEventEapFailure},
-	{SUPPLICANT_STA_IFACE_ON_EXT_RADIO_WORK_START_IND, &SupplicantRpcStaIfaceEventExtRadioWorkStart},
-	{SUPPLICANT_STA_IFACE_ON_EXT_RADIO_WORK_TIMEOUT_IND, &SupplicantRpcStaIfaceEventExtRadioWorkTimeout},
-	{SUPPLICANT_STA_IFACE_ON_HS20_DEAUTH_IMMINENT_NOTICE_IND, &SupplicantRpcStaIfaceEventHs20DeauthImminentNotice},
-	{SUPPLICANT_STA_IFACE_ON_HS20_ICON_QUERY_DONE_IND, &SupplicantRpcStaIfaceEventHs20IconQueryDone},
-	{SUPPLICANT_STA_IFACE_ON_HS20_SUBSCRIPTION_REMEDIATION_IND, &SupplicantRpcStaIfaceEventHs20SubscriptionRemediation},
-	{SUPPLICANT_STA_IFACE_ON_HS20_TERMS_AND_CONDITIONS_ACCEPTANCE_REQUESTED_NOTIFICATION_IND, &SupplicantRpcStaIfaceEventHs20TermsAndConditionsAcceptanceRequestedNotification},
-	/* {SUPPLICANT_STA_IFACE_ON_NETWORK_ADDED_IND,}, */
-	{SUPPLICANT_STA_IFACE_ON_NETWORK_NOT_FOUND_IND, &SupplicantRpcStaIfaceEventNetworkNotFound},
-	/* {SUPPLICANT_STA_IFACE_ON_NETWORK_REMOVED_IND,}, */
-	/* {SUPPLICANT_STA_IFACE_ON_PMK_CACHE_ADDED_IND,}, */
-	/* {SUPPLICANT_STA_IFACE_ON_STATE_CHANGED_IND,}, */
-	{SUPPLICANT_STA_IFACE_ON_WPS_EVENT_FAIL_IND, &SupplicantRpcStaIfaceEventWpsFail},
-	{SUPPLICANT_STA_IFACE_ON_WPS_EVENT_PBC_OVERLAP_IND, &SupplicantRpcStaIfaceEventWpsPbcOverlap},
-	{SUPPLICANT_STA_IFACE_ON_WPS_EVENT_SUCCESS_IND, &SupplicantRpcStaIfaceEventWpsSuccess},
-	{SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESET_IND, &SupplicantRpcStaIfaceEventQosPolicyReset},
-	{SUPPLICANT_STA_IFACE_ON_QOS_POLICY_REQUEST_IND, &SupplicantRpcStaIfaceEventQosPolicyRequest},
-	{SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND, &SupplicantRpcStaIfaceEventMloLinksInfoChanged},
-	{SUPPLICANT_STA_IFACE_ON_DPP_CONFIG_RECEIVED_IND, &SupplicantRpcStaIfaceEventDppConfigReceived},
-	{SUPPLICANT_STA_IFACE_ON_DPP_CONNECTION_STATUS_RESULT_SENT_IND, &SupplicantRpcStaIfaceEventDppConnectionStatusResultSent},
-	{SUPPLICANT_STA_IFACE_ON_BSS_FREQUENCY_CHANGED_IND, &SupplicantRpcStaIfaceEventBssFrequencyChanged},
-	{SUPPLICANT_STA_IFACE_ON_SUPPLICANT_STATE_CHANGED_IND, &SupplicantRpcStaIfaceEventSupplicantStateChanged},
-	{SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESPONSE_FOR_SCS_IND, &SupplicantRpcStaIfaceEventQosPolicyResponseForScs},
-	{SUPPLICANT_STA_IFACE_ON_PMK_SA_CACHE_ADDED_IND, &SupplicantRpcStaIfaceEventPmkSaCacheAdded},
+uint16_t supplicant_event_array[SUPPLICANT_EVENT_COUNTS] = {
+	/* Supplicant Event ID */
+	//SUPPLICANT_ON_INTERFACE_CREATED_IND,
+	SUPPLICANT_ON_INTERFACE_REMOVED_IND,
 
-	/* Supplicant Sta Network Events */
-	{SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_IDENTITY_REQUEST_IND, &SupplicantRpcStaNetworkEventEapIdentityRequest},
-	{SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_SIM_GSM_AUTH_REQUEST_IND, &SupplicantRpcStaNetworkEventEapSimGsmAuthRequest},
-	{SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_SIM_UMTS_AUTH_REQUEST_IND, &SupplicantRpcStaNetworkEventEapSimUmtsAuthRequest},
-	{SUPPLICANT_STA_NETWORK_ON_TRANSITION_DISABLE_IND, &SupplicantRpcStaNetworkEventTransitionDisable},
-	{SUPPLICANT_STA_NETWORK_ON_SERVER_CERTIFICATE_AVAILABLE_IND, &SupplicantRpcStaNetworkEventServerCertificateAvailable},
-	{SUPPLICANT_STA_NETWORK_ON_PERMANENT_ID_REQ_DENIED_IND, &SupplicantRpcStaNetworkEventPermanentIdReqDenied}
+	/* Supplicant Sta Iface Event ID */
+	//SUPPLICANT_STA_IFACE_ON_ANQP_QUERY_DONE_IND,
+	SUPPLICANT_STA_IFACE_ON_ASSOCIATION_REJECTED_IND,
+	SUPPLICANT_STA_IFACE_ON_AUTHENTICATION_TIMEOUT_IND,
+	//SUPPLICANT_STA_IFACE_ON_AUXILIARY_SUPPLICANT_EVENT_IND,
+	//SUPPLICANT_STA_IFACE_ON_BSS_TM_HANDLING_DONE_IND,
+	//SUPPLICANT_STA_IFACE_ON_BSSID_CHANGED_IND,
+	SUPPLICANT_STA_IFACE_ON_DISCONNECTED_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_FAILURE_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_PROGRESS_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_CONFIG_RECEIVED_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_CONFIG_SENT_IND,
+	//SUPPLICANT_STA_IFACE_ON_EAP_FAILURE_IND,
+	//SUPPLICANT_STA_IFACE_ON_EXT_RADIO_WORK_START_IND,
+	//SUPPLICANT_STA_IFACE_ON_EXT_RADIO_WORK_TIMEOUT_IND,
+	//SUPPLICANT_STA_IFACE_ON_HS20_DEAUTH_IMMINENT_NOTICE_IND,
+	//SUPPLICANT_STA_IFACE_ON_HS20_ICON_QUERY_DONE_IND,
+	//SUPPLICANT_STA_IFACE_ON_HS20_SUBSCRIPTION_REMEDIATION_IND,
+	SUPPLICANT_STA_IFACE_ON_HS20_TERMS_AND_CONDITIONS_ACCEPTANCE_REQUESTED_NOTIFICATION_IND,
+	//SUPPLICANT_STA_IFACE_ON_NETWORK_ADDED_IND,
+	SUPPLICANT_STA_IFACE_ON_NETWORK_NOT_FOUND_IND,
+	SUPPLICANT_STA_IFACE_ON_NETWORK_REMOVED_IND,
+	//SUPPLICANT_STA_IFACE_ON_PMK_CACHE_ADDED_IND,
+	//SUPPLICANT_STA_IFACE_ON_STATE_CHANGED_IND,
+	//SUPPLICANT_STA_IFACE_ON_WPS_EVENT_FAIL_IND,
+	//SUPPLICANT_STA_IFACE_ON_WPS_EVENT_PBC_OVERLAP_IND,
+	//SUPPLICANT_STA_IFACE_ON_WPS_EVENT_SUCCESS_IND,
+	//SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESET_IND,
+	//SUPPLICANT_STA_IFACE_ON_QOS_POLICY_REQUEST_IND,
+	//SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_CONFIG_RECEIVED_IND,
+	//SUPPLICANT_STA_IFACE_ON_DPP_CONNECTION_STATUS_RESULT_SENT_IND,
+	//SUPPLICANT_STA_IFACE_ON_BSS_FREQUENCY_CHANGED_IND,
+	SUPPLICANT_STA_IFACE_ON_SUPPLICANT_STATE_CHANGED_IND,
+	//SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESPONSE_FOR_SCS_IND,
+	SUPPLICANT_STA_IFACE_ON_PMK_SA_CACHE_ADDED_IND,
+
+	/* ISUPPLICANTSTANETWORK */
+	//SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_IDENTITY_REQUEST_IND,
+	//SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_SIM_GSM_AUTH_REQUEST_IND,
+	//SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_SIM_UMTS_AUTH_REQUEST_IND,
+	SUPPLICANT_STA_NETWORK_ON_TRANSITION_DISABLE_IND
+	//SUPPLICANT_STA_NETWORK_ON_SERVER_CERTIFICATE_AVAILABLE_IND,
+	//SUPPLICANT_STA_NETWORK_ON_PERMANENT_ID_REQ_DENIED_IND
 };
 
-static enum SupplicantMessageType SupplicantRecvMsgType(uint16_t method_id)
+static void SupplicantRecvEvent(uint16_t event_id, uint8_t* data, size_t length)
 {
-	if (method_id & 0x8000)
-		return SUPPLICANT_MSG_TYPE_EVENT;
-
-	if (method_id == current_request_id)
-		return SUPPLICANT_MSG_TYPE_RESPONSE;
-
-	if (method_id == NON_STANDARD_CERT_GET_BLOB_REQ ||
-		method_id == NON_STANDARD_CERT_LIST_ALIASES_REQ)
-		return SUPPLICANT_MSG_TYPE_NON_STANDARD_REQUEST;
-
-	return SUPPLICANT_MSG_TYPE_INVALID;
+	switch (event_id) {
+	case SUPPLICANT_STA_IFACE_ON_ASSOCIATION_REJECTED_IND:
+		SupplicantRpcStaIfaceEventAssociationRejected(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_AUTHENTICATION_TIMEOUT_IND:
+		SupplicantRpcStaIfaceEventAuthenticationTimeout(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_DISCONNECTED_IND:
+		SupplicantRpcStaIfaceEventDisconnected(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_HS20_TERMS_AND_CONDITIONS_ACCEPTANCE_REQUESTED_NOTIFICATION_IND:
+		SupplicantRpcStaIfaceEventHs20TermsAndConditionsAcceptanceRequestedNotification(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_NETWORK_NOT_FOUND_IND:
+		SupplicantRpcStaIfaceEventNetworkNotFound(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_SUPPLICANT_STATE_CHANGED_IND:
+		SupplicantRpcStaIfaceEventSupplicantStateChanged(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_PMK_SA_CACHE_ADDED_IND:
+		SupplicantRpcStaIfaceEventPmkSaCacheAdded(data, length);
+		break;
+	case SUPPLICANT_STA_NETWORK_ON_TRANSITION_DISABLE_IND:
+		SupplicantRpcStaNetworkEventTransitionDisable(data, length);
+		break;
+	default:
+		ALOGE("%s: Received unsupported event id 0x%x",
+			__func__, event_id);
+		break;
+	}
 }
 
 static void SupplicantRecvResp(uint16_t method_id, uint8_t* data, size_t length)
@@ -722,47 +738,27 @@ static void SupplicantRecvResp(uint16_t method_id, uint8_t* data, size_t length)
 	condition.notify_one();
 }
 
-static void SupplicantRecvEvent(uint16_t event_id, uint8_t* data, size_t length)
-{
-	auto iter = event_handler_map.find(event_id);
-	if (iter != event_handler_map.end())
-		iter->second(data, length);
-	else
-		ALOGE("%s: Received unsupported event id 0x%x",
-			__func__, event_id);
-}
-
 static void SupplicantRecvNonStandardRequest(uint16_t method_id, uint8_t* data,
 	size_t length)
 {
 	/* TODO Implement message handler for cert request */
 }
 
-uint16_t* SupplicantCreateEventArray()
+void SupplicantRecvMessageHandler(uint16_t method_id, uint8_t* data, size_t length)
 {
-	uint16_t *event_array = NULL;
-	size_t count = event_handler_map.size();
-	if (count)
-		event_array = new uint16_t[count];
-
-	if (event_array) {
-		int idx = 0;
-		for (const auto& iterator : event_handler_map)
-			event_array[idx++] = iterator.first;
-	}
-
-	return event_array;
-}
-
-void SupplicantFreeEventArray(uint16_t* event_array)
-{
-	if (event_array)
-		delete []event_array;
-}
-
-uint32_t SupplicantGetEventCount()
-{
-	return event_handler_map.size();
+	if (method_id & 0x8000) {
+		ALOGD("RPC: received someip event with id 0x%x", method_id);
+		SupplicantRecvEvent(method_id, data, length);
+        } else if (method_id == current_request_id) {
+		ALOGD("RPC: received someip response with id 0x%x", method_id);
+		SupplicantRecvResp(method_id, data, length);
+        } else if (method_id == NON_STANDARD_CERT_GET_BLOB_REQ ||
+		method_id == NON_STANDARD_CERT_LIST_ALIASES_REQ) {
+		ALOGD("RPC: received non standard cert request id 0x%x", method_id);
+		SupplicantRecvNonStandardRequest(method_id, data, length);
+        } else {
+		ALOGE("Received unsupported message id 0x%x", method_id);
+        }
 }
 
 bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
@@ -789,21 +785,4 @@ bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
 
 	response = std::move(reply_message);
 	return true;
-}
-
-void SupplicantRecvMessageHandler(uint16_t method_id, uint8_t* data, size_t length)
-{
-	switch (SupplicantRecvMsgType(method_id)) {
-	case SUPPLICANT_MSG_TYPE_RESPONSE:
-		SupplicantRecvResp(method_id, data, length);
-		break;
-	case SUPPLICANT_MSG_TYPE_EVENT:
-		SupplicantRecvEvent(method_id, data, length);
-		break;
-	case SUPPLICANT_MSG_TYPE_NON_STANDARD_REQUEST:
-		SupplicantRecvNonStandardRequest(method_id, data, length);
-		break;
-	default:
-		ALOGE("Received unsupported message id 0x%x", method_id);
-	}
 }

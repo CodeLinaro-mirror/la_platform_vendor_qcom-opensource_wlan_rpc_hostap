@@ -40,18 +40,13 @@ static bool SupplicantInitRpcClient()
 	client_info.context.service_instance_id = SUPPLICANT_INSTANCE_ID;
 
 	client_info.context.eventgroup_id = SUPPLICANT_EVNTGROUP_ID;
-	client_info.context.event_id = SupplicantCreateEventArray();
-	client_info.context.event_id_number = SupplicantGetEventCount();
+	client_info.context.event_id = supplicant_event_array;
+	client_info.context.event_id_number = SUPPLICANT_EVENT_COUNTS;
 
 	client_info.dataCallback = &SupplicantRecvMessageHandler;
 	client_info.availableCallback = &SupplicantRpcConnectionHandler;
 
 	return someip_init(&client_info);
-}
-
-static void SupplicantDeinitRpcClient()
-{
-	SupplicantFreeEventArray(client_info.context.event_id);
 }
 
 static void SupplicantRpcClientThreadHandler()
@@ -97,6 +92,4 @@ void SupplicantStopRpcClient()
 			supplicant_rpc_client_thread_t->join();
 
 	someip_deinit();
-
-	SupplicantDeinitRpcClient();
 }

@@ -8,11 +8,8 @@
 
 #include "supplicant_rpc_common.h"
 
-uint16_t* SupplicantCreateEventArray();
-
-void SupplicantFreeEventArray(uint16_t* event_array);
-
-uint32_t SupplicantGetEventCount();
+#define SUPPLICANT_EVENT_COUNTS 10
+extern uint16_t supplicant_event_array[SUPPLICANT_EVENT_COUNTS];
 
 bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
 	const std::vector<uint8_t>& payload, std::vector<uint8_t>& response);
