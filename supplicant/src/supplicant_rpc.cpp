@@ -356,8 +356,7 @@ ndk::ScopedAStatus SupplicantRpc::terminate()
 	ALOGI("Terminating...");
 
 	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_TERMINATE_REQ, std::vector<uint8_t>(),
-		&SupplicantParseSupplicantCfm);
+		SUPPLICANT_TERMINATE_REQ, std::vector<uint8_t>());
 	if (status.isOk())
 		ALOGI("RPC: Terminated");
 	else
@@ -464,8 +463,7 @@ ndk::ScopedAStatus SupplicantRpc::removeInterfaceInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 
 	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_REMOVE_INTERFACE_REQ, payload,
-		&SupplicantParseSupplicantCfm);
+		SUPPLICANT_REMOVE_INTERFACE_REQ, payload);
 	if (!status.isOk()) {
 		ALOGE("RPC: fail to remove interface name %s",
 			iface_info.name.c_str());
@@ -553,8 +551,7 @@ ndk::ScopedAStatus SupplicantRpc::setDebugParamsInternal(
 	}
 
 	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_SET_DEBUG_PARAMS_REQ, payload,
-		&SupplicantParseSupplicantCfm);
+		SUPPLICANT_SET_DEBUG_PARAMS_REQ, payload);
 	if (!status.isOk())
 		ALOGE("RPC: set debug params fail");
 
@@ -571,8 +568,7 @@ ndk::ScopedAStatus SupplicantRpc::setConcurrencyPriorityInternal(IfaceType type)
 	}
 
 	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_SET_CONCURRENCY_PRIORITY_REQ, payload,
-		&SupplicantParseSupplicantCfm);
+		SUPPLICANT_SET_CONCURRENCY_PRIORITY_REQ, payload);
 	if (!status.isOk())
 		ALOGE("RPC: set concurrency priority fail");
 
