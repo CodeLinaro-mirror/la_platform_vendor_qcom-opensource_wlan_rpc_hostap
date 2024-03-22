@@ -64,7 +64,7 @@ LOCAL_SHARED_LIBRARIES := \
     liblog \
     libqti_rpc_common_util \
     libqti_someip_util \
-    libqti_wifi_supplicant_message
+    libqti-wifi-supplicant-message
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
 include $(BUILD_SHARED_LIBRARY)
