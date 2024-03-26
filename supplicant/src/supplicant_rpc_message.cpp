@@ -65,7 +65,7 @@ static bool SupplicantStaNetworkParseInstanceId(uint8_t *data,
 template <typename ParamType>
 static bool SupplicantStaIfaceParseEvent(uint8_t *data, size_t length,
 	int32_t& sta_iface_id, ParamType& param,
-	bool (*ParseIndFunc)(uint8_t*, size_t, ParamType&))
+	bool (*ParseIndFunc)(const uint8_t*, size_t, ParamType&))
 {
 	if (!SupplicantStaIfaceParseInstanceId(data, length, sta_iface_id))
 		return false;
@@ -81,7 +81,7 @@ static bool SupplicantStaIfaceParseEvent(uint8_t *data, size_t length,
 template <typename ParamType>
 static bool SupplicantStaNetworkParseEvent(uint8_t *data, size_t length,
 	int32_t& sta_iface_id, int32_t& network_id, ParamType& param,
-	bool (*ParseIndFunc)(uint8_t*, size_t, ParamType&))
+	bool (*ParseIndFunc)(const uint8_t*, size_t, ParamType&))
 {
 	if (!SupplicantStaNetworkParseInstanceId(
 		data, length, sta_iface_id, network_id))
@@ -785,4 +785,22 @@ bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
 
 	response = std::move(reply_message);
 	return true;
+}
+
+ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(
+	uint16_t method_id, const std::vector<uint8_t>& payload)
+{
+	std::vector<uint8_t> resp;
+	if (!SupplicantSendMessageAndWaitReply(method_id, payload, resp))
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_INVALID);
+
+	HalStatusParam param;
+	if (!SupplicantParseHalStatus(resp.data(), resp.size(), param)) {
+		ALOGE("Received invalid response status.");
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_ARGS_INVALID);
+	}
+
+	return SupplicantCreateStatus(param.status, param.info.c_str());
 }

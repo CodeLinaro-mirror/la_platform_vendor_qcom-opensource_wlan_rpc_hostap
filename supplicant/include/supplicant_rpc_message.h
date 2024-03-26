@@ -17,30 +17,14 @@ bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
 void SupplicantRecvMessageHandler(uint16_t method_id,
 	uint8_t* data, size_t length);
 
-template <typename param_type>
 ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(
-	uint16_t method_id, const std::vector<uint8_t>& payload,
-	bool (*reply_status_handler)(uint8_t*, size_t, param_type&))
-{
-	std::vector<uint8_t> resp;
-	if (!SupplicantSendMessageAndWaitReply(method_id, payload, resp))
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_NETWORK_INVALID);
-
-	param_type param;
-	if (!reply_status_handler ||
-		!reply_status_handler(resp.data(), resp.size(), param))
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_UNSUPPORTED);
-
-	return SupplicantCreateStatus(param.status, param.info.c_str());
-}
+	uint16_t method_id, const std::vector<uint8_t>& payload);
 
 template <typename param_type>
 ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyResult(
 	uint16_t method_id, const std::vector<uint8_t>& payload,
 	param_type& param,
-	bool (*reply_result_handler)(uint8_t*, size_t, param_type&))
+	bool (*reply_result_handler)(const uint8_t*, size_t, param_type&))
 {
 	std::vector<uint8_t> resp;
 	if (!SupplicantSendMessageAndWaitReply(method_id, payload, resp))
