@@ -360,7 +360,11 @@ ndk::ScopedAStatus SupplicantRpc::terminate()
 	if (status.isOk())
 		ALOGI("RPC: Terminated");
 	else
-		ALOGI("RPC: terminate fail");
+		ALOGE("RPC: terminate fail");
+
+	AidlRpcManager *manager = AidlRpcManager::getInstance();
+	if (manager)
+		manager->destroyInstance();
 
 	return status;
 }

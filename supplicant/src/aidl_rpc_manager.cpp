@@ -37,6 +37,7 @@
 #include <iostream>
 #include <regex>
 
+#include <android-base/logging.h>
 #include <android/binder_process.h>
 #include <android/binder_manager.h>
 #include <aidl/android/hardware/wifi/supplicant/IpVersion.h>
@@ -290,7 +291,10 @@ void AidlRpcManager::rpcConnectionHandler(bool available)
 		}
 	} else {
 		ALOGI("RPC client connection unavailable.");
-		/* TODO : handle state : availbale -> unavailable */
+		if (state_ == RpcState::AVAILABLE) {
+			state_ = RpcState::STOPPED;
+			LOG(FATAL) << "wpa_supplicant rpc connection lost.";
+		}
 	}
 }
 
