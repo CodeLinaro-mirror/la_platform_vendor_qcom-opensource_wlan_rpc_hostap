@@ -16,7 +16,7 @@
 
 #include <common_util.h>
 #include <someip_api.h>
-#include <supplicant_someip_def.h>
+#include <supplicant_message_def.h>
 #include <supplicant_sta_iface_msg.h>
 #include <supplicant_sta_network_msg.h>
 #include <utils/Log.h>
@@ -764,6 +764,7 @@ void SupplicantRecvMessageHandler(uint16_t method_id, uint8_t* data, size_t leng
 bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
 	const std::vector<uint8_t>& payload, std::vector<uint8_t>& response)
 {
+	ALOGD("RPC: send someip request with id 0x%x", method_id);
 	if (!someip_send_request(method_id, payload.data(), payload.size())) {
 		ALOGE("Faile to send SomeIP message 0x%x", method_id);
 		return false;
