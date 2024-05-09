@@ -213,6 +213,8 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
+using qti::hal::rpc::SupplicantSomeipClient;
+
 #ifdef CONFIG_RPC_VENDOR_AIDL
 using ::aidl::vendor::qti::hardware::wifi::supplicant::VendorStaIface;
 using ::aidl::vendor::qti::hardware::wifi::supplicant::SupplicantVendor;
@@ -221,7 +223,7 @@ using ::aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIface
 
 AidlRpcManager *AidlRpcManager::instance_ = NULL;
 
-AidlRpcManager::AidlRpcManager() : state_(RpcState::STOPPED) {}
+AidlRpcManager::AidlRpcManager() {}
 
 AidlRpcManager *AidlRpcManager::getInstance()
 {
@@ -248,17 +250,23 @@ int AidlRpcManager::startRpcClient()
 {
 	ALOGI("RPC client starting");
 
-	if (state_ != RpcState::STOPPED) {
-		ALOGI("RPC client already started.");
-		return 0;
-	}
+	auto rpc_client = SupplicantSomeipClient::getRpcClient();
+	if (!rpc_client)
+		return -1;
 
-	if (SupplicantStartRpcClient()) {
-		ALOGE("RPC client start fail.");
+	rpc_client->registerAvailabilityHandler(
+		std::bind(&AidlRpcManager::rpcConnectionHandler,
+			this, std::placeholders::_1));
+
+	if (!rpc_client->init()) {
+		ALOGE("RPC client init fail.");
 		return -1;
 	}
 
-	state_ = RpcState::STARTED;
+	if (!rpc_client->start()) {
+		ALOGE("RPC client start fail.");
+		return -1;
+	}
 
 	ALOGI("RPC client started");
 
@@ -267,16 +275,16 @@ int AidlRpcManager::startRpcClient()
 
 void AidlRpcManager::stopRpcClient()
 {
-	if (state_ == RpcState::STOPPED) {
-		ALOGI("RPC client already stopped.");
+	auto rpc_client = SupplicantSomeipClient::getRpcClient();
+	if (!rpc_client)
 		return;
-	}
 
 	ALOGI("RPC client stopping");
 
-	SupplicantStopRpcClient();
+	rpc_client->stop();
+	rpc_client->deinit();
 
-	state_ = RpcState::STOPPED;
+	SupplicantSomeipClient::destroyRpcClient();
 
 	ALOGI("RPC client stopped.");
 }
@@ -284,17 +292,7 @@ void AidlRpcManager::stopRpcClient()
 void AidlRpcManager::rpcConnectionHandler(bool available)
 {
 	if (available) {
-		ALOGI("RPC client connection available.");
-		if (state_ == RpcState::STARTED) {
-			registerAidlService();
-			state_ = RpcState::AVAILABLE;
-		}
-	} else {
-		ALOGI("RPC client connection unavailable.");
-		if (state_ == RpcState::AVAILABLE) {
-			state_ = RpcState::STOPPED;
-			LOG(FATAL) << "wpa_supplicant rpc connection lost.";
-		}
+		registerAidlService();
 	}
 }
 

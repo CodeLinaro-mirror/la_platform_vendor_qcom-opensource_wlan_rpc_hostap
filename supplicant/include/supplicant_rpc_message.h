@@ -6,33 +6,89 @@
 #ifndef SUPPLICANT_RPC_MESSAGE_H
 #define SUPPLICANT_RPC_MESSAGE_H
 
+#include <map>
+#include <memory>
+#include <mutex>
+#include <someip_client.h>
+
 #include "supplicant_rpc_common.h"
 
-#define SUPPLICANT_EVENT_COUNTS 11
-extern uint16_t supplicant_event_array[SUPPLICANT_EVENT_COUNTS];
+namespace qti {
+namespace hal {
+namespace rpc {
 
-bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
-	const std::vector<uint8_t>& payload, std::vector<uint8_t>& response);
+typedef std::function<void(uint8_t*, size_t)> EventDataHandler;
+typedef std::function<void(uint8_t*, size_t, std::vector<uint8_t>&)>
+	RequestDataHandler;
 
-void SupplicantRecvMessageHandler(uint16_t method_id,
-	uint8_t* data, size_t length);
-
-ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(
-	uint16_t method_id, const std::vector<uint8_t>& payload);
-
-template <typename param_type>
-ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyResult(
-	uint16_t method_id, const std::vector<uint8_t>& payload,
-	param_type& param,
-	bool (*reply_result_handler)(const uint8_t*, size_t, param_type&))
+class SupplicantRpcMessageHandle :
+	public std::enable_shared_from_this<SupplicantRpcMessageHandle>
 {
-	std::vector<uint8_t> resp;
-	if (!SupplicantSendMessageAndWaitReply(method_id, payload, resp))
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_NETWORK_INVALID);
+public:
+	SupplicantRpcMessageHandle();
+	SupplicantRpcMessageHandle(std::shared_ptr<SomeipClient> client);
+	~SupplicantRpcMessageHandle();
 
-	if (!reply_result_handler ||
-		!reply_result_handler(resp.data(), resp.size(), param))
+	bool init();
+	void deinit();
+
+	void recvMessage(std::shared_ptr<SomeipMessage> message);
+
+	bool sendRequest(uint16_t method_id, const std::vector<uint8_t>& data);
+	std::shared_ptr<SomeipMessage> waitForResponse();
+
+	bool sendResponse(uint16_t method_id, const std::vector<uint8_t>& data);
+	bool sendResponse(std::shared_ptr<SomeipMessage> request,
+		const std::vector<uint8_t>& data);
+
+	void registerEventHandler(uint16_t id, EventDataHandler handler);
+	void registerRequestHandler(uint16_t id, RequestDataHandler handler);
+
+public:
+	std::vector<uint16_t> events;
+
+private:
+	void initEventsHandlers();
+	void initRequestsHandlers();
+
+	void processEvent(std::shared_ptr<SomeipMessage> event);
+	void processRequest(std::shared_ptr<SomeipMessage> request);
+	void processResponse(std::shared_ptr<SomeipMessage> response);
+
+	std::map<uint16_t, EventDataHandler> event_handler_map_;
+	std::map<uint16_t, RequestDataHandler> request_handler_map_;
+
+	std::mutex mutex_;
+	std::condition_variable condition_;
+	std::shared_ptr<SomeipMessage> response_;
+
+	std::shared_ptr<SomeipClient> client_;
+};
+
+} // rpc
+} // hal
+} // qti
+
+/* APIs for sending someip message and waiting for response */
+std::pair<ndk::ScopedAStatus, std::shared_ptr<qti::hal::rpc::SomeipMessage>>
+	SupplicantSendMessageAndWaitForReply(uint16_t method_id,
+	const std::vector<uint8_t>& payload);
+
+ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(uint16_t method_id,
+	const std::vector<uint8_t>& payload);
+
+template <typename ParamType>
+ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyResult(uint16_t method_id,
+	const std::vector<uint8_t>& payload, ParamType& param,
+	bool (*ResultHandler)(const uint8_t*, size_t, ParamType&))
+{
+	auto [status, response] =
+		SupplicantSendMessageAndWaitForReply(method_id, payload);
+	if (!status.isOk())
+		return std::move(status);
+
+	if (!ResultHandler || !ResultHandler(response->getData(),
+		response->getLength(), param))
 		return SupplicantCreateStatus(
 			SupplicantStatusCode::FAILURE_UNSUPPORTED);
 

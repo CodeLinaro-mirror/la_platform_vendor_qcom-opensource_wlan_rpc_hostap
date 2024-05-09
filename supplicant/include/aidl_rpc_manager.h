@@ -185,9 +185,6 @@ private:
 		std::shared_ptr<ISupplicantVendorStaIfaceCallback>)> &method);
 #endif
 
-	enum class RpcState {STOPPED, STARTED, AVAILABLE};
-	RpcState state_;
-
 	// Singleton instance of this class.
 	static AidlRpcManager *instance_;
 	// Death notifier.

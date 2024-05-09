@@ -54,6 +54,7 @@ LOCAL_SRC_FILES := \
     src/sta_iface_rpc.cpp \
     src/sta_network_rpc.cpp \
     src/supplicant_rpc.cpp \
+    src/supplicant_rpc_event.cpp \
     src/supplicant_rpc_message.cpp \
     src/supplicant_rpc_client.cpp
 LOCAL_SHARED_LIBRARIES := \
@@ -64,7 +65,8 @@ LOCAL_SHARED_LIBRARIES := \
     liblog \
     libqti_rpc_common_util \
     libqti_someip_util \
-    libqti-wifi-supplicant-message
+    libqti-wifi-supplicant-message \
+    libvsomeip3
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
 include $(BUILD_SHARED_LIBRARY)

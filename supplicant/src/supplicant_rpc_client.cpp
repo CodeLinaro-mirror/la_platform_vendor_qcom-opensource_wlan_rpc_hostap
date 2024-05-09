@@ -3,92 +3,147 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-#include <thread>
-
-#include <someip_api.h>
+#include <android-base/logging.h>
 #include <someip_common_def.h>
 #include <utils/Log.h>
 
-#include "aidl_rpc_manager.h"
 #include "supplicant_rpc_client.h"
 #include "supplicant_rpc_message.h"
 
-using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
-
-#define MAX_SOMEIP_START_TIMEOUT_IN_SEC		60
-
-#define SUPPLICANT_INSTANCE_ID			((uint16_t)0x3330)
-#define SUPPLICANT_EVNTGROUP_ID			((uint16_t)0xCCC0)
-
-#define SUPPLICANT_SOMEIP_CLINET_NAME		"supplicant_someip_client"
-
-static SomeipRegisterInfo client_info;
-static std::shared_ptr<std::thread> supplicant_rpc_client_thread_t;
-
-static void SupplicantRpcConnectionHandler(bool available)
-{
-	AidlRpcManager *manager = AidlRpcManager::getInstance();
-	if (manager)
-		manager->rpcConnectionHandler(available);
+namespace {
+static uint16_t SUPPLICANT_INSTANCE_ID = 0x3330;
+static uint16_t SUPPLICANT_EVNTGROUP_ID = 0xCCC0;
+static const std::string SUPPLICANT_SOMEIP_CLIENT_NAME =
+	"supplicant_someip_client";
 }
 
-static bool SupplicantInitRpcClient()
+namespace qti {
+namespace hal {
+namespace rpc {
+
+SupplicantSomeipClient* SupplicantSomeipClient::rpc_client_ = NULL;
+
+SupplicantSomeipClient::SupplicantSomeipClient()
+	: state_(RpcState::STOPPED), available_callback_(nullptr)
 {
-	client_info.context.app_name = SUPPLICANT_SOMEIP_CLINET_NAME;
-	client_info.context.service_id = WIFI_SUPPLICANT_SERVICE_ID;
-	client_info.context.service_instance_id = SUPPLICANT_INSTANCE_ID;
-
-	client_info.context.eventgroup_id = SUPPLICANT_EVNTGROUP_ID;
-	client_info.context.event_id = supplicant_event_array;
-	client_info.context.event_id_number = SUPPLICANT_EVENT_COUNTS;
-
-	client_info.dataCallback = &SupplicantRecvMessageHandler;
-	client_info.availableCallback = &SupplicantRpcConnectionHandler;
-
-	return someip_init(&client_info);
 }
 
-static void SupplicantRpcClientThreadHandler()
+SupplicantSomeipClient* SupplicantSomeipClient::getRpcClient()
 {
-	uint32_t timeout_in_sec = 1;
-	uint32_t total_timeout = 0;
+	if (!rpc_client_)
+		rpc_client_ = new SupplicantSomeipClient();
+	return rpc_client_;
+}
 
-	while (true) {
-		if (someip_open())
-			break;
+void SupplicantSomeipClient::destroyRpcClient()
+{
+	if (!rpc_client_)
+		return;
 
-		ALOGE("Failed to start SomeIP Client.");
-		/* Start someip every 1 second, until timeout occurs */
-		if (total_timeout < MAX_SOMEIP_START_TIMEOUT_IN_SEC) {
-			sleep(timeout_in_sec);
-			total_timeout += timeout_in_sec;
-		} else {
-			ALOGE("fail to start someip in %d sec", total_timeout);
-			break;
+	rpc_client_->stop();
+	rpc_client_->deinit();
+	delete rpc_client_;
+	rpc_client_ = NULL;
+}
+
+std::shared_ptr<SupplicantRpcMessageHandle>
+	SupplicantSomeipClient::getMessageHandle()
+{
+	return message_handle_;
+}
+
+void SupplicantSomeipClient::registerAvailabilityHandler(
+	SomeipAvailabilityHandler handler)
+{
+	available_callback_ = handler;
+}
+
+bool SupplicantSomeipClient::init()
+{
+	client_ = std::make_shared<SomeipClient>(
+		SUPPLICANT_SOMEIP_CLIENT_NAME);
+	if (!client_)
+		return false;
+
+	message_handle_ = std::make_shared<SupplicantRpcMessageHandle>(client_);
+	if (!message_handle_ || !message_handle_->init()) {
+		ALOGE("Supplicant RPC message handle init fail");
+		return false;
+	}
+
+	SomeipContext context(WIFI_SUPPLICANT_SERVICE_ID,
+		SUPPLICANT_INSTANCE_ID, SUPPLICANT_EVNTGROUP_ID,
+		message_handle_->events);
+	context.callback.availability_handler =
+		std::bind(&SupplicantSomeipClient::rpcServiceAailabilityHandler,
+			this, std::placeholders::_1);
+	context.callback.message_handler =
+		std::bind(&SupplicantRpcMessageHandle::recvMessage,
+			this->message_handle_, std::placeholders::_1);
+	client_->addService(context);
+
+	return client_->init();
+}
+
+void SupplicantSomeipClient::deinit()
+{
+	if (message_handle_) {
+		message_handle_->deinit();
+		message_handle_.reset();
+	}
+
+	if (client_) {
+		client_->deinit();
+		client_.reset();
+	}
+}
+
+bool SupplicantSomeipClient::start()
+{
+	if (!client_)
+		return false;
+
+	thread_ = std::make_shared<std::thread>([this]() {client_->start();});
+	if (!thread_->joinable())
+		return false;
+
+	state_ = RpcState::STARTED;
+
+	return true;
+}
+
+void SupplicantSomeipClient::stop()
+{
+	if (!client_ || !thread_)
+		return;
+
+	if (state_ == RpcState::STOPPED)
+		return; /*Alreay stopped */
+
+	client_->stop();
+	thread_->join();
+	thread_.reset();
+	state_ = RpcState::STOPPED;
+}
+
+void SupplicantSomeipClient::rpcServiceAailabilityHandler(bool available)
+{
+	if (available) {
+		ALOGI("RPC client connection available.");
+		if (state_ == RpcState::STARTED) {
+			state_ = RpcState::AVAILABLE;
+			if (available_callback_)
+				available_callback_(true);
+		}
+	} else {
+		ALOGI("RPC client connection unavailable.");
+		if (state_ == RpcState::AVAILABLE) {
+			state_ = RpcState::STOPPED;
+			LOG(FATAL) << "wpa_supplicant rpc connection lost.";
 		}
 	}
 }
 
-int SupplicantStartRpcClient()
-{
-	if (!SupplicantInitRpcClient()) {
-		ALOGE("Can't initialize application %s",
-		      SUPPLICANT_SOMEIP_CLINET_NAME);
-		return -1;
-	}
-
-	supplicant_rpc_client_thread_t =
-		std::make_shared<std::thread>(&SupplicantRpcClientThreadHandler);
-
-	return 0;
-}
-void SupplicantStopRpcClient()
-{
-	someip_close();
-
-	if (supplicant_rpc_client_thread_t)
-		if (supplicant_rpc_client_thread_t->joinable())
-			supplicant_rpc_client_thread_t->join();
-
-	someip_deinit();
-}
+} // rpc
+} // hal
+} // qti
