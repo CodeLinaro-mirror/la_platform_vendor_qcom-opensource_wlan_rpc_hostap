@@ -10,6 +10,7 @@
 #include <supplicant_sta_network_msg.h>
 #include <utils/Log.h>
 
+#include "supplicant_rpc_certificate.h"
 #include "supplicant_rpc_client.h"
 #include "supplicant_rpc_event.h"
 
@@ -206,6 +207,9 @@ void SupplicantRpcMessageHandle::initEventsHandlers()
 void SupplicantRpcMessageHandle::initRequestsHandlers()
 {
 	request_handler_map_.clear();
+
+	if (!SupplicantRpcInitCertificateRequests(shared_from_this()))
+		ALOGE("Supplicant rpc init request handler fail");
 }
 
 void SupplicantRpcMessageHandle::processEvent(

@@ -46,6 +46,7 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#include "certificate_utils.h"
 #include "supplicant_rpc_client.h"
 #ifdef CONFIG_RPC_VENDOR_AIDL
 #include "vendorsta_iface.h"
@@ -631,14 +632,6 @@ int AidlRpcManager::addSupplicantCallbackAidlObject(
 			death_notifier_, callback, supplicant_callbacks_);
 }
 
-int AidlRpcManager::registerNonStandardCertCallbackAidlObject(
-	const std::shared_ptr<INonStandardCertCallback> &callback)
-{
-	if (callback == nullptr) return 1;
-	non_standard_cert_callback_ = callback;
-	return 0;
-}
-
 int AidlRpcManager::addStaIfaceCallbackAidlObject(
 	const std::string &ifname,
 	const std::shared_ptr<ISupplicantStaIfaceCallback> &callback)
@@ -655,6 +648,40 @@ int AidlRpcManager::addStaNetworkCallbackAidlObject(
 
 	return addCallbackAidlObjectToMap(
 		death_notifier_, key, callback, sta_network_callbacks_map_);
+}
+
+int AidlRpcManager::registerNonStandardCertCallbackAidlObject(
+	const std::shared_ptr<INonStandardCertCallback> &callback)
+{
+	if (callback == nullptr)
+		return 1;
+
+	non_standard_cert_callback_ = callback;
+	return 0;
+}
+
+std::optional<std::vector<uint8_t>> AidlRpcManager::getCertificate(
+	const char* alias)
+{
+	if (!alias) {
+		ALOGE("Null pointer argument was passed to getCertificate");
+		return std::nullopt;
+	}
+
+	return certificate_utils::getCertificate(alias,
+		non_standard_cert_callback_);
+}
+
+std::optional<std::vector<std::string>> AidlRpcManager::listAliases(
+	const char *prefix)
+{
+	if (!prefix) {
+		ALOGE("Null pointer argument was passed to listAliases");
+		return std::nullopt;
+	}
+
+	return certificate_utils::listAliases(prefix,
+		non_standard_cert_callback_);
 }
 
 #ifdef CONFIG_RPC_VENDOR_AIDL
@@ -845,28 +872,6 @@ void AidlRpcManager::callWithEachVendorStaIfaceCallback(
 	callWithEachCallback(ifname, method, vendor_sta_iface_callbacks_map_);
 }
 #endif
-
-ssize_t AidlRpcManager::getCertificate(const char* alias, uint8_t** value)
-{
-	if (alias == nullptr || value == nullptr) {
-		ALOGE("Null pointer argument was passed to getCertificate");
-		return -1;
-	}
-
-	// TODO : Get certificate from non_standard_cert_callback.
-	return -1;
-}
-
-ssize_t AidlRpcManager::listAliases(const char *prefix, char ***aliases)
-{
-	if (prefix == nullptr || aliases == nullptr) {
-		ALOGE("Null pointer argument was passed to listAliases");
-		return -1;
-	}
-
-	// TODO : List Aliases from non_standard_cert_callback.
-	return -1;
-}
 
 }  // namespace supplicant
 }  // namespace wifi
