@@ -14,12 +14,18 @@
 #endif
 #include "supplicant_rpc_client.h"
 #include "supplicant_rpc_event.h"
+#ifdef CONFIG_RPC_VENDOR_AIDL
+#include "supplicant_rpc_vendor_event.h"
+#endif
 
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 #ifdef CONFIG_RPC_CERTIFICATE
 using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitCertificateRequests;
 #endif
 using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitEvents;
+#ifdef CONFIG_RPC_VENDOR_AIDL
+using aidl::vendor::qti::hardware::wifi::supplicant::SupplicantRpcInitVendorEvents;
+#endif
 using qti::hal::rpc::Someip;
 using qti::hal::rpc::SomeipCallback;
 using qti::hal::rpc::SomeipClient;
@@ -41,6 +47,13 @@ static bool SupplicantRpcInitEventHandler()
 		ALOGE("Supplicant rpc init events fail");
 		return false;
 	}
+
+#ifdef CONFIG_RPC_VENDOR_AIDL
+	if (!SupplicantRpcInitVendorEvents()) {
+		ALOGE("Supplicant rpc init vendor events fail");
+		return false;
+	}
+#endif
 
 #ifdef CONFIG_RPC_CERTIFICATE
 	if (!SupplicantRpcInitCertificateRequests()) {
@@ -87,6 +100,11 @@ static void SupplicantRpcAvailabilityHandler(uint16_t service_id,
 		AidlRpcManager* manager = AidlRpcManager::getInstance();
 		if (!manager || manager->registerAidlService())
 			ALOGE("RPC client register aidl interface fail");
+
+#ifdef CONFIG_RPC_VENDOR_AIDL
+		if (!manager || manager->registerVendorAidlService())
+			ALOGE("RPC client register vendor aidl interface fail");
+#endif
 	} else {
 		ALOGE("wpa_supplicant rpc connection lost.");
 		AidlRpcManager::destroyInstance();
