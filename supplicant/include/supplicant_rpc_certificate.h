@@ -6,17 +6,13 @@
 #ifndef WPA_SUPPLICANT_RPC_CERTIFICATE_H
 #define WPA_SUPPLICANT_RPC_CERTIFICATE_H
 
-#include "supplicant_rpc_message.h"
-
 namespace aidl {
 namespace android {
 namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-using qti::hal::rpc::SupplicantRpcMessageHandle;
-bool SupplicantRpcInitCertificateRequests(
-	std::shared_ptr<SupplicantRpcMessageHandle> messageHandle);
+bool SupplicantRpcInitCertificateRequests();
 
 }  // namespace supplicant
 }  // namespace wifi

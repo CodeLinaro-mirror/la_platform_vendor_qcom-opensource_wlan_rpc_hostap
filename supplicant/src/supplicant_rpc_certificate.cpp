@@ -10,7 +10,6 @@
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_certificate.h"
 #include "supplicant_rpc_client.h"
-#include "supplicant_rpc_message.h"
 
 namespace {
 
@@ -60,16 +59,12 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-bool SupplicantRpcInitCertificateRequests(
-	std::shared_ptr<SupplicantRpcMessageHandle> messageHandle)
+bool SupplicantRpcInitCertificateRequests()
 {
-	if (!messageHandle)
-		return false;
-
-	messageHandle->registerRequestHandler(
+	SupplicantRegisterRequestHandler(
 		NON_STANDARD_CERT_GET_BLOB_REQ,
 		&SupplicantRpcHanleGetCertificate);
-	messageHandle->registerRequestHandler(
+	SupplicantRegisterRequestHandler(
 		NON_STANDARD_CERT_LIST_ALIASES_REQ,
 		&SupplicantRpcHanleListAliases);
 

@@ -10,6 +10,7 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#include "supplicant_rpc_client.h"
 #include "supplicant_rpc_event.h"
 
 namespace {
@@ -630,37 +631,33 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-bool SupplicantRpcInitEvents(
-	std::shared_ptr<SupplicantRpcMessageHandle> messageHandle)
+bool SupplicantRpcInitEvents()
 {
-	if (!messageHandle)
-		return false;
-
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_ASSOCIATION_REJECTED_IND,
 		&SupplicantRpcStaIfaceEventAssociationRejected);
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_AUTHENTICATION_TIMEOUT_IND,
 		&SupplicantRpcStaIfaceEventAuthenticationTimeout);
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_DISCONNECTED_IND,
 		&SupplicantRpcStaIfaceEventDisconnected);
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_HS20_TERMS_AND_CONDITIONS_ACCEPTANCE_REQUESTED_NOTIFICATION_IND,
 		&SupplicantRpcStaIfaceEventHs20TermsAndConditionsAcceptanceRequestedNotification);
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_NETWORK_NOT_FOUND_IND,
 		&SupplicantRpcStaIfaceEventNetworkNotFound);
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND,
 		&SupplicantRpcStaIfaceEventMloLinksInfoChanged);
-	messageHandle->registerEventHandler(
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_SUPPLICANT_STATE_CHANGED_IND,
 		&SupplicantRpcStaIfaceEventSupplicantStateChanged);
-        messageHandle->registerEventHandler(
+        SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_PMK_SA_CACHE_ADDED_IND,
                 &SupplicantRpcStaIfaceEventPmkSaCacheAdded);
-        messageHandle->registerEventHandler(
+        SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_NETWORK_ON_TRANSITION_DISABLE_IND,
                 &SupplicantRpcStaNetworkEventTransitionDisable);
 

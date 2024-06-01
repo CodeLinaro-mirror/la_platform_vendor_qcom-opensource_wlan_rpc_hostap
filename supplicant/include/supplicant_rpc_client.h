@@ -7,49 +7,45 @@
 #define SUPPLICANT_RPC_CLIENT_H
 
 #include <someip_client.h>
-#include <thread>
 
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_common.h"
 
-namespace qti {
-namespace hal {
-namespace rpc {
+typedef std::function<void(uint8_t*, size_t)> EventDataHandler;
+typedef std::function<void(uint8_t*, size_t, std::vector<uint8_t>&)>
+	RequestDataHandler;
 
-class SupplicantSomeipClient
+bool SupplicantSomeipClientInit();
+void SupplicantSomeipClientDeinit();
+
+bool SupplicantSomeipClientStart();
+void SupplicantSomeipClientStop();
+
+void SupplicantRegisterEventHandler(uint16_t id, EventDataHandler handler);
+void SupplicantRegisterRequestHandler(uint16_t id, RequestDataHandler handler);
+
+std::shared_ptr<qti::hal::rpc::SomeipMessage>
+	SupplicantSendRequestAndRecvReply(uint16_t method_id,
+		const std::vector<uint8_t>& payload);
+
+ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(uint16_t method_id,
+	const std::vector<uint8_t>& payload);
+
+template <typename ParamType>
+ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyResult(uint16_t method_id,
+	const std::vector<uint8_t>& payload, ParamType& param,
+	bool (*Parser)(const uint8_t*, size_t, ParamType&))
 {
-public:
-	static SupplicantSomeipClient* getRpcClient();
-	static void destroyRpcClient();
+	auto resp = SupplicantSendRequestAndRecvReply(method_id, payload);
+	if (!resp)
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED);
 
-	std::shared_ptr<SupplicantRpcMessageHandle> getMessageHandle();
-	void registerAvailabilityHandler(SomeipAvailabilityHandler handler);
+	if (!Parser || !Parser(resp->getData(), resp->getLength(), param))
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED);
 
-	bool init();
-	void deinit();
-
-	bool start();
-	void stop();
-
-private:
-	SupplicantSomeipClient();
-	~SupplicantSomeipClient() = default;
-
-	void rpcServiceAailabilityHandler(bool available);
-
-	static SupplicantSomeipClient* rpc_client_;
-
-	enum class RpcState {STOPPED, STARTED, AVAILABLE};
-        RpcState state_;
-
-	std::shared_ptr<std::thread> thread_;
-	std::shared_ptr<SomeipClient> client_;
-
-	SomeipAvailabilityHandler available_callback_;
-	std::shared_ptr<SupplicantRpcMessageHandle> message_handle_;
-};
-
-} // rpc
-} // hal
-} // qti
+	return SupplicantCreateStatus(
+		param.status.status, param.status.info.c_str());
+}
 
 #endif /* SUPPLICANT_RPC_CLIENT_H */

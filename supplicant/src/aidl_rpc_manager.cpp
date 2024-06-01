@@ -214,8 +214,6 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-using qti::hal::rpc::SupplicantSomeipClient;
-
 #ifdef CONFIG_RPC_VENDOR_AIDL
 using ::aidl::vendor::qti::hardware::wifi::supplicant::VendorStaIface;
 using ::aidl::vendor::qti::hardware::wifi::supplicant::SupplicantVendor;
@@ -251,20 +249,12 @@ int AidlRpcManager::startRpcClient()
 {
 	ALOGI("RPC client starting");
 
-	auto rpc_client = SupplicantSomeipClient::getRpcClient();
-	if (!rpc_client)
-		return -1;
-
-	rpc_client->registerAvailabilityHandler(
-		std::bind(&AidlRpcManager::rpcConnectionHandler,
-			this, std::placeholders::_1));
-
-	if (!rpc_client->init()) {
+	if (!SupplicantSomeipClientInit()) {
 		ALOGE("RPC client init fail.");
 		return -1;
 	}
 
-	if (!rpc_client->start()) {
+	if (!SupplicantSomeipClientStart()) {
 		ALOGE("RPC client start fail.");
 		return -1;
 	}
@@ -276,25 +266,17 @@ int AidlRpcManager::startRpcClient()
 
 void AidlRpcManager::stopRpcClient()
 {
-	auto rpc_client = SupplicantSomeipClient::getRpcClient();
-	if (!rpc_client)
-		return;
-
 	ALOGI("RPC client stopping");
 
-	rpc_client->stop();
-	rpc_client->deinit();
-
-	SupplicantSomeipClient::destroyRpcClient();
+	SupplicantSomeipClientStop();
+	SupplicantSomeipClientDeinit();
 
 	ALOGI("RPC client stopped.");
 }
 
-void AidlRpcManager::rpcConnectionHandler(bool available)
+void AidlRpcManager::rpcServiceReady()
 {
-	if (available) {
-		registerAidlService();
-	}
+	registerAidlService();
 }
 
 int AidlRpcManager::registerAidlService()

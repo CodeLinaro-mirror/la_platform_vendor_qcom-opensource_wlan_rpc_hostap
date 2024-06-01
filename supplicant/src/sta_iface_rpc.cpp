@@ -40,8 +40,7 @@
 
 #include "aidl_rpc_manager.h"
 #include "sta_iface_rpc.h"
-#include "supplicant_rpc_common.h"
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_client.h"
 
 namespace {
 constexpr uint32_t kMaxAnqpElems = 100;

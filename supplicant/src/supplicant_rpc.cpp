@@ -44,8 +44,7 @@
 #include "p2p_iface.h"
 #endif
 #include "supplicant_rpc.h"
-#include "supplicant_rpc_common.h"
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_client.h"
 
 namespace {
 // Pre-populated interface params for interfaces controlled by wpa_supplicant.

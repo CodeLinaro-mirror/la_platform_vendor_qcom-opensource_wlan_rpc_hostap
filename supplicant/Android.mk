@@ -57,8 +57,7 @@ LOCAL_SRC_FILES := \
     src/supplicant_rpc.cpp \
     src/supplicant_rpc_certificate.cpp \
     src/supplicant_rpc_client.cpp \
-    src/supplicant_rpc_event.cpp \
-    src/supplicant_rpc_message.cpp
+    src/supplicant_rpc_event.cpp
 LOCAL_SHARED_LIBRARIES := \
     android.hardware.wifi.supplicant-V2-ndk \
     android.system.keystore2-V1-ndk \
