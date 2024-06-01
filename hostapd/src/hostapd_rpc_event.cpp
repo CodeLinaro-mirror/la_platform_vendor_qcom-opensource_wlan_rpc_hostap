@@ -15,15 +15,11 @@ namespace {
 using aidl::android::hardware::wifi::hostapd::ApInfo;
 using aidl::android::hardware::wifi::hostapd::ClientInfo;
 using aidl::android::hardware::wifi::hostapd::IHostapdCallback;
-using qti::hal::rpc::HostapdRpcClient;
 
 template <typename CallbackFuncT, typename... Args>
 static void HostapdInvokeCallback(CallbackFuncT&& cb_func, Args&&... args)
 {
-	auto rpc_client = HostapdRpcClient::getRpcClient();
-	if (!rpc_client)
-		return;
-	auto hostapd_service = rpc_client->getAidlService();
+	auto hostapd_service = HostapdGetAidlService();
 	if (!hostapd_service)
 		return;
 
@@ -82,17 +78,14 @@ namespace hostapd {
 
 bool HostapdRpcInitEvents()
 {
-	auto rpc_client = HostapdRpcClient::getRpcClient();
-	if (!rpc_client)
-		return false;
-
-	rpc_client->registerEventHandler(
+	HostapdRegisterEventHandler(
 		HOSTAPD_ON_AP_INSTANCE_INFO_CHANGED_IND,
 		&HostapdEventApInstanceInfoChanged);
-	rpc_client->registerEventHandler(
+	HostapdRegisterEventHandler(
 		HOSTAPD_ON_CONNECTED_CLIENTS_CHANGED_IND,
 		&HostapdEventConnectedClientsChanged);
-	rpc_client->registerEventHandler(HOSTAPD_ON_FAILURE_IND,
+	HostapdRegisterEventHandler(
+		HOSTAPD_ON_FAILURE_IND,
 		&HostapdEventFailure);
 
 	return true;

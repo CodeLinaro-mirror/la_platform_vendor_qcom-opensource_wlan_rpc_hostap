@@ -6,69 +6,53 @@
 #ifndef HOSTAPD_RPC_CLIENT_H
 #define HOSTAPD_RPC_CLIENT_H
 
+#include <aidl/android/hardware/wifi/hostapd/HostapdStatusCode.h>
+#include <android/binder_interface_utils.h>
 #include <someip_client.h>
-#include <thread>
 
 #include "hostapd_rpc.h"
 
-namespace qti {
-namespace hal {
-namespace rpc {
-
 using aidl::android::hardware::wifi::hostapd::HostapdRpc;
+using aidl::android::hardware::wifi::hostapd::HostapdStatusCode;
 
 typedef std::function<void(uint8_t*, size_t)> EventDataHandler;
 
-class HostapdRpcClient
+ndk::ScopedAStatus HostapdCreateStatus(int32_t code,
+	const char* description = NULL);
+ndk::ScopedAStatus HostapdCreateStatus(HostapdStatusCode code,
+        const char* description = NULL);
+
+bool HostapdSomeipClientInit();
+void HostapdSomeipClientDeinit();
+
+bool HostapdSomeipClientStart();
+void HostapdSomeipClientStop();
+
+void HostapdRegisterEventHandler(uint16_t id, EventDataHandler handler);
+
+std::shared_ptr<HostapdRpc> HostapdGetAidlService();
+
+std::shared_ptr<qti::hal::rpc::SomeipMessage>
+	HostapdSendRequestAndRecvReply(uint16_t method_id,
+		const std::vector<uint8_t>& payload);
+
+ndk::ScopedAStatus HostapdSendMessageAndRecvReplyStatus(uint16_t method_id,
+	const std::vector<uint8_t>& payload);
+
+template <typename ParamType>
+ndk::ScopedAStatus HostapdSendMessageAndRecvReplyResult(uint16_t method_id,
+	const std::vector<uint8_t>& payload, ParamType& param,
+	bool (*Parser)(const uint8_t*, size_t, ParamType&))
 {
-public:
-	static HostapdRpcClient* getRpcClient();
-	static void destroyRpcClient();
+	auto resp = HostapdSendRequestAndRecvReply(method_id, payload);
+	if (!resp)
+		return HostapdCreateStatus(HostapdStatusCode::FAILURE_UNKNOWN);
 
-	bool init();
-	void deinit();
+	if (!Parser || !Parser(resp->getData(), resp->getLength(), param))
+		return HostapdCreateStatus(HostapdStatusCode::FAILURE_UNKNOWN);
 
-	bool start();
-	void stop();
-
-	bool sendRequest(uint16_t method_id, const std::vector<uint8_t>& data);
-	std::shared_ptr<SomeipMessage> waitForResponse();
-
-	void registerEventHandler(uint16_t id, EventDataHandler handler);
-
-	bool registerAidlService();
-	std::shared_ptr<HostapdRpc> getAidlService();
-
-private:
-	HostapdRpcClient();
-	~HostapdRpcClient() = default;
-
-	void remoteServiceAailabilityHandler(bool available);
-	void recvMessage(std::shared_ptr<SomeipMessage> message);
-	void processEvent(std::shared_ptr<SomeipMessage> event);
-	void processResponse(std::shared_ptr<SomeipMessage> response);
-
-	// Singleton instance of this class.
-	static HostapdRpcClient* rpc_client_;
-
-	enum class RpcState {STOPPED, STARTED, AVAILABLE};
-	RpcState state_;
-
-	std::shared_ptr<std::thread> thread_;
-	std::shared_ptr<SomeipClient> client_;
-
-	std::mutex mutex_;
-	std::condition_variable condition_;
-	std::shared_ptr<SomeipMessage> response_;
-
-	std::vector<uint16_t> events_;
-	std::map<uint16_t, EventDataHandler> event_handler_map_;
-
-	std::shared_ptr<HostapdRpc> aidl_service_;
-};
-
-}  // namespace rpc
-}  // namespace hal
-}  // namespace qti
+	return HostapdCreateStatus(param.status.status,
+		param.status.info.c_str());
+}
 
 #endif /* HOSTAPD_RPC_CLIENT_H */

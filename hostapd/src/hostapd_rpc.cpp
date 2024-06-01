@@ -39,20 +39,15 @@
 
 #include "hostapd_rpc.h"
 #include "hostapd_rpc_client.h"
-#include "hostapd_rpc_common.h"
-#include "hostapd_rpc_message.h"
 
 namespace {
-
-using qti::hal::rpc::HostapdRpcClient;
 
 // Method called by death_notifier_ on client death.
 void onDeath(void* cookie) {
 	ALOGI("Client died. Terminating...");
 
-	auto rpc_client = HostapdRpcClient::getRpcClient();
-	if (rpc_client)
-		rpc_client->destroyRpcClient();
+	HostapdSomeipClientStop();
+	HostapdSomeipClientDeinit();
 
 	raise(SIGTERM);
 }

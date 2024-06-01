@@ -8,25 +8,18 @@
 #include "hostapd_rpc_api.h"
 #include "hostapd_rpc_client.h"
 
-using qti::hal::rpc::HostapdRpcClient;
-
 bool HostapdRpcStartClient()
 {
 	ALOGI("Hostapd rpc client starting");
-	HostapdRpcClient* rpc_client = HostapdRpcClient::getRpcClient();
-	if (!rpc_client) {
-		ALOGE("Hostapd rpc client instance create fail");
-		return false;
-	}
 
-	if (!rpc_client->init()) {
+	if (!HostapdSomeipClientInit()) {
 		ALOGE("Hostapd rpc client init fail.");
 		return false;
 	}
 
-	if (!rpc_client->start()) {
+	if (!HostapdSomeipClientStart()) {
 		ALOGE("Hostapd rpc client start fail.");
-		rpc_client->deinit();
+		HostapdSomeipClientDeinit();
 		return false;
 	}
 
@@ -37,9 +30,9 @@ bool HostapdRpcStartClient()
 void HostapdRpcStopClient()
 {
 	ALOGI("Hostapd rpc client stopping");
-	HostapdRpcClient* rpc_client = HostapdRpcClient::getRpcClient();
-	if (rpc_client)
-		rpc_client->destroyRpcClient();
+
+	HostapdSomeipClientStop();
+	HostapdSomeipClientDeinit();
 
 	ALOGI("Hostapd rpc client stopped");
 }
