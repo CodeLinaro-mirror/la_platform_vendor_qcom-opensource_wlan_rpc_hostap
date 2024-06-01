@@ -25,6 +25,7 @@ std::pair<ndk::ScopedAStatus, std::shared_ptr<SomeipMessage>>
 {
 	ndk::ScopedAStatus status;
 	std::shared_ptr<SupplicantRpcMessageHandle> messageHandle = nullptr;
+	std::shared_ptr<SomeipMessage> response = nullptr;
 
 	auto client = SupplicantSomeipClient::getRpcClient();
 	if (client)
@@ -42,7 +43,7 @@ std::pair<ndk::ScopedAStatus, std::shared_ptr<SomeipMessage>>
 		goto out;
 	}
 
-	auto response = messageHandle->waitForResponse();
+	response = messageHandle->waitForResponse();
 	if (!response) {
 		ALOGE("No response message received for 0x%x", method_id);
 		status = SupplicantCreateStatus(
