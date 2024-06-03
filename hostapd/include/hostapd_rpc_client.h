@@ -11,9 +11,15 @@
 #include <someip_client.h>
 
 #include "hostapd_rpc.h"
+#ifdef CONFIG_RPC_VENDOR_AIDL
+#include "hostapd_rpc_vendor.h"
+#endif
 
 using aidl::android::hardware::wifi::hostapd::HostapdRpc;
 using aidl::android::hardware::wifi::hostapd::HostapdStatusCode;
+#ifdef CONFIG_RPC_VENDOR_AIDL
+using aidl::vendor::qti::hardware::wifi::hostapd::HostapdVendorRpc;
+#endif
 
 typedef std::function<void(uint8_t*, size_t)> EventDataHandler;
 
@@ -31,6 +37,9 @@ void HostapdSomeipClientStop();
 void HostapdRegisterEventHandler(uint16_t id, EventDataHandler handler);
 
 std::shared_ptr<HostapdRpc> HostapdGetAidlService();
+#ifdef CONFIG_RPC_VENDOR_AIDL
+std::shared_ptr<HostapdVendorRpc> HostapdGetVendorAidlService();
+#endif
 
 std::shared_ptr<qti::hal::rpc::SomeipMessage>
 	HostapdSendRequestAndRecvReply(uint16_t method_id,
