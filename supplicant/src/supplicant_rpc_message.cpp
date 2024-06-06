@@ -16,7 +16,7 @@
 
 #include <common_util.h>
 #include <someip_api.h>
-#include <supplicant_someip_def.h>
+#include <supplicant_message_def.h>
 #include <supplicant_sta_iface_msg.h>
 #include <supplicant_sta_network_msg.h>
 #include <utils/Log.h>
@@ -680,7 +680,7 @@ uint16_t supplicant_event_array[SUPPLICANT_EVENT_COUNTS] = {
 	//SUPPLICANT_STA_IFACE_ON_WPS_EVENT_SUCCESS_IND,
 	//SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESET_IND,
 	//SUPPLICANT_STA_IFACE_ON_QOS_POLICY_REQUEST_IND,
-	//SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND,
+	SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND,
 	//SUPPLICANT_STA_IFACE_ON_DPP_CONFIG_RECEIVED_IND,
 	//SUPPLICANT_STA_IFACE_ON_DPP_CONNECTION_STATUS_RESULT_SENT_IND,
 	//SUPPLICANT_STA_IFACE_ON_BSS_FREQUENCY_CHANGED_IND,
@@ -714,6 +714,9 @@ static void SupplicantRecvEvent(uint16_t event_id, uint8_t* data, size_t length)
 		break;
 	case SUPPLICANT_STA_IFACE_ON_NETWORK_NOT_FOUND_IND:
 		SupplicantRpcStaIfaceEventNetworkNotFound(data, length);
+		break;
+	case SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND:
+		SupplicantRpcStaIfaceEventMloLinksInfoChanged(data, length);
 		break;
 	case SUPPLICANT_STA_IFACE_ON_SUPPLICANT_STATE_CHANGED_IND:
 		SupplicantRpcStaIfaceEventSupplicantStateChanged(data, length);
@@ -764,6 +767,7 @@ void SupplicantRecvMessageHandler(uint16_t method_id, uint8_t* data, size_t leng
 bool SupplicantSendMessageAndWaitReply(uint16_t method_id,
 	const std::vector<uint8_t>& payload, std::vector<uint8_t>& response)
 {
+	ALOGD("RPC: send someip request with id 0x%x", method_id);
 	if (!someip_send_request(method_id, payload.data(), payload.size())) {
 		ALOGE("Faile to send SomeIP message 0x%x", method_id);
 		return false;

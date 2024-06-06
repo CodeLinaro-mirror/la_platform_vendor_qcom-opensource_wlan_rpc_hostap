@@ -36,7 +36,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <supplicant_msg.h>
-#include <supplicant_someip_def.h>
+#include <supplicant_message_def.h>
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
@@ -360,7 +360,11 @@ ndk::ScopedAStatus SupplicantRpc::terminate()
 	if (status.isOk())
 		ALOGI("RPC: Terminated");
 	else
-		ALOGI("RPC: terminate fail");
+		ALOGE("RPC: terminate fail");
+
+	AidlRpcManager *manager = AidlRpcManager::getInstance();
+	if (manager)
+		manager->destroyInstance();
 
 	return status;
 }

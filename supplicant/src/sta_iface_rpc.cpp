@@ -34,7 +34,7 @@
 
 #include <aidl/android/hardware/wifi/supplicant/SupplicantStatusCode.h>
 #include <common_util.h>
-#include <supplicant_someip_def.h>
+#include <supplicant_message_def.h>
 #include <supplicant_sta_iface_msg.h>
 #include <utils/Log.h>
 

@@ -33,7 +33,7 @@
  */
 
 #include <common_util.h>
-#include <supplicant_someip_def.h>
+#include <supplicant_message_def.h>
 #include <supplicant_sta_network_msg.h>
 #include <utils/Log.h>
 

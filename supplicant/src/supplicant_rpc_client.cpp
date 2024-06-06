@@ -16,10 +16,9 @@
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 
 #define MAX_SOMEIP_START_TIMEOUT_IN_SEC		60
-#define WAIT_REPLY_TIMEOUT_MICROSECOND		500
 
-#define SUPPLICANT_INSTANCE_ID			((uint16_t)0x2220)
-#define SUPPLICANT_EVNTGROUP_ID			((uint16_t)0xAAA0)
+#define SUPPLICANT_INSTANCE_ID			((uint16_t)0x3330)
+#define SUPPLICANT_EVNTGROUP_ID			((uint16_t)0xCCC0)
 
 #define SUPPLICANT_SOMEIP_CLINET_NAME		"supplicant_someip_client"
 
