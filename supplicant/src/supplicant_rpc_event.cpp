@@ -5,6 +5,7 @@
 
 #include <common_util.h>
 #include <supplicant_message_def.h>
+#include <supplicant_msg.h>
 #include <supplicant_sta_iface_msg.h>
 #include <supplicant_sta_network_msg.h>
 #include <utils/Log.h>
@@ -116,6 +117,24 @@ static void SupplicantRpcCallStaNetworkCallback(int32_t sta_iface_id,
 }
 
 /* Event Handler Functions */
+static void SupplicantRpcEventInterfaceCreated(uint8_t *data, size_t length)
+{
+	std::string ifaceName;
+	if(!SupplicantParseOnInterfaceCreatedInd(data, length, ifaceName))
+		return;
+
+	ALOGD("Supplicant RPC event interface %s created", ifaceName.c_str());
+}
+
+static void SupplicantRpcEventInterfaceRemoved(uint8_t *data, size_t length)
+{
+	std::string ifaceName;
+	if(!SupplicantParseOnInterfaceRemovedInd(data, length, ifaceName))
+		return;
+
+	ALOGD("Supplicant RPC event interface %s removed", ifaceName.c_str());
+}
+
 static void SupplicantRpcStaIfaceEventAnqpQueryDone(uint8_t *data, size_t length)
 {
 	int32_t sta_iface_id;
@@ -254,22 +273,14 @@ static void SupplicantRpcStaIfaceEventDppSuccess(uint8_t *data,
 		&ISupplicantStaIfaceCallback::onDppSuccess, param);
 }
 
-#if 0
 static void SupplicantRpcStaIfaceEventDppSuccessConfigReceived(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
-	OnDppSuccessConfigReceivedIndStaParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDppSuccessConfigReceivedInd))
-		return;
-
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
-		&ISupplicantStaIfaceCallback::onDppSuccessConfigReceived,
-		param.ssid, param.password, param.psk, param.securityAkm,
-		param.dppConnectionKeys);
+	/*
+	 * Event onDppSuccessConfigReceived is deprecated from AIDL v2.
+	 * Newer HAL should use event onDppConfigReceived instead.
+	 */
 }
-#endif
 
 static void SupplicantRpcStaIfaceEventDppConfigReceived(uint8_t *data,
 	size_t length)
@@ -403,6 +414,17 @@ static void SupplicantRpcStaIfaceEventHs20TermsAndConditionsAcceptanceRequestedN
 		param.bssid, param.url);
 }
 
+static void SupplicantRpcStaIfaceEventNetworkAdded(uint8_t *data, size_t length)
+{
+	int32_t sta_iface_id, network_id;
+	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id,
+		network_id, &SupplicantStaIfaceParseOnNetworkAddedInd))
+		return;
+
+	ALOGD("Supplicant RPC sta iface id %d added network id %d",
+		sta_iface_id, network_id);
+}
+
 static void SupplicantRpcStaIfaceEventNetworkNotFound(uint8_t *data,
 	size_t length)
 {
@@ -414,6 +436,33 @@ static void SupplicantRpcStaIfaceEventNetworkNotFound(uint8_t *data,
 
 	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
 		&ISupplicantStaIfaceCallback::onNetworkNotFound, param);
+}
+
+static void SupplicantRpcStaIfaceEventNetworkRemoved(uint8_t *data, size_t length)
+{
+	int32_t sta_iface_id, network_id;
+	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id,
+		network_id, &SupplicantStaIfaceParseOnNetworkRemovedInd))
+		return;
+
+	ALOGD("Supplicant RPC sta iface id %d removed network id %d",
+		sta_iface_id, network_id);
+}
+
+static void SupplicantRpcStaIfaceEventPmkCacheAdded(uint8_t *data, size_t length)
+{
+	/*
+	 * Event onPmkCacheAdded is deprecated from AIDL v2.
+	 * Newer HAL should use event onPmkCacheSaAdded instead.
+	 */
+}
+
+static void SupplicantRpcStaIfaceEventStateChanged(uint8_t *data, size_t length)
+{
+	/*
+	 * Event onStateChanged is deprecated from AIDL v2.
+	 * Newer HAL should use event onSupplicantStateChanged instead.
+	 */
 }
 
 static void SupplicantRpcStaIfaceEventWpsFail(uint8_t *data, size_t length)
@@ -633,6 +682,18 @@ namespace supplicant {
 
 bool SupplicantRpcInitEvents()
 {
+	/* ISupplicantCallback event handler */
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_ON_INTERFACE_CREATED_IND,
+		&SupplicantRpcEventInterfaceCreated);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_ON_INTERFACE_REMOVED_IND,
+		&SupplicantRpcEventInterfaceRemoved);
+
+	/* ISupplicantStaIfaceCallback event handler */
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_ANQP_QUERY_DONE_IND,
+		&SupplicantRpcStaIfaceEventAnqpQueryDone);
 	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_ASSOCIATION_REJECTED_IND,
 		&SupplicantRpcStaIfaceEventAssociationRejected);
@@ -640,26 +701,124 @@ bool SupplicantRpcInitEvents()
 		SUPPLICANT_STA_IFACE_ON_AUTHENTICATION_TIMEOUT_IND,
 		&SupplicantRpcStaIfaceEventAuthenticationTimeout);
 	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_AUXILIARY_SUPPLICANT_EVENT_IND,
+		&SupplicantRpcStaIfaceEventAuxiliarySupplicantEvent);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_BSS_TM_HANDLING_DONE_IND,
+		&SupplicantRpcStaIfaceEventBssTmHandlingDone);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_BSSID_CHANGED_IND,
+		&SupplicantRpcStaIfaceEventBssidChanged);
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_DISCONNECTED_IND,
 		&SupplicantRpcStaIfaceEventDisconnected);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_FAILURE_IND,
+		&SupplicantRpcStaIfaceEventDppFailure);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_PROGRESS_IND,
+		&SupplicantRpcStaIfaceEventDppProgress);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_IND,
+		&SupplicantRpcStaIfaceEventDppSuccess);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_CONFIG_RECEIVED_IND,
+		&SupplicantRpcStaIfaceEventDppSuccessConfigReceived);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_SUCCESS_CONFIG_SENT_IND,
+		&SupplicantRpcStaIfaceEventDppSuccessConfigSent);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_EAP_FAILURE_IND,
+		&SupplicantRpcStaIfaceEventEapFailure);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_EXT_RADIO_WORK_START_IND,
+		&SupplicantRpcStaIfaceEventExtRadioWorkStart);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_EXT_RADIO_WORK_TIMEOUT_IND,
+		&SupplicantRpcStaIfaceEventExtRadioWorkTimeout);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_HS20_DEAUTH_IMMINENT_NOTICE_IND,
+		&SupplicantRpcStaIfaceEventHs20DeauthImminentNotice);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_HS20_ICON_QUERY_DONE_IND,
+		&SupplicantRpcStaIfaceEventHs20IconQueryDone);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_HS20_SUBSCRIPTION_REMEDIATION_IND,
+		&SupplicantRpcStaIfaceEventHs20SubscriptionRemediation);
 	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_HS20_TERMS_AND_CONDITIONS_ACCEPTANCE_REQUESTED_NOTIFICATION_IND,
 		&SupplicantRpcStaIfaceEventHs20TermsAndConditionsAcceptanceRequestedNotification);
 	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_NETWORK_ADDED_IND,
+		&SupplicantRpcStaIfaceEventNetworkAdded);
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_NETWORK_NOT_FOUND_IND,
 		&SupplicantRpcStaIfaceEventNetworkNotFound);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_NETWORK_REMOVED_IND,
+		&SupplicantRpcStaIfaceEventNetworkRemoved);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_PMK_CACHE_ADDED_IND,
+		&SupplicantRpcStaIfaceEventPmkCacheAdded);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_STATE_CHANGED_IND,
+		&SupplicantRpcStaIfaceEventStateChanged);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_WPS_EVENT_FAIL_IND,
+		&SupplicantRpcStaIfaceEventWpsFail);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_WPS_EVENT_PBC_OVERLAP_IND,
+		&SupplicantRpcStaIfaceEventWpsPbcOverlap);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_WPS_EVENT_SUCCESS_IND,
+		&SupplicantRpcStaIfaceEventWpsSuccess);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESET_IND,
+		&SupplicantRpcStaIfaceEventQosPolicyReset);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_QOS_POLICY_REQUEST_IND,
+		&SupplicantRpcStaIfaceEventQosPolicyRequest);
 	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_MLO_LINKS_INFO_CHANGED_IND,
 		&SupplicantRpcStaIfaceEventMloLinksInfoChanged);
 	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_CONFIG_RECEIVED_IND,
+		&SupplicantRpcStaIfaceEventDppConfigReceived);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_DPP_CONNECTION_STATUS_RESULT_SENT_IND,
+		&SupplicantRpcStaIfaceEventDppConnectionStatusResultSent);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_BSS_FREQUENCY_CHANGED_IND,
+		&SupplicantRpcStaIfaceEventBssFrequencyChanged);
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_SUPPLICANT_STATE_CHANGED_IND,
 		&SupplicantRpcStaIfaceEventSupplicantStateChanged);
-        SupplicantRegisterEventHandler(
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_IFACE_ON_QOS_POLICY_RESPONSE_FOR_SCS_IND,
+		&SupplicantRpcStaIfaceEventQosPolicyResponseForScs);
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_IFACE_ON_PMK_SA_CACHE_ADDED_IND,
-                &SupplicantRpcStaIfaceEventPmkSaCacheAdded);
-        SupplicantRegisterEventHandler(
+		&SupplicantRpcStaIfaceEventPmkSaCacheAdded);
+
+	/* ISupplicantStaNetwork event handler */
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_IDENTITY_REQUEST_IND,
+		&SupplicantRpcStaNetworkEventEapIdentityRequest);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_SIM_GSM_AUTH_REQUEST_IND,
+		&SupplicantRpcStaNetworkEventEapSimGsmAuthRequest);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_NETWORK_ON_NETWORK_EAP_SIM_UMTS_AUTH_REQUEST_IND,
+		&SupplicantRpcStaNetworkEventEapSimUmtsAuthRequest);
+	SupplicantRegisterEventHandler(
 		SUPPLICANT_STA_NETWORK_ON_TRANSITION_DISABLE_IND,
-                &SupplicantRpcStaNetworkEventTransitionDisable);
+		&SupplicantRpcStaNetworkEventTransitionDisable);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_NETWORK_ON_SERVER_CERTIFICATE_AVAILABLE_IND,
+		&SupplicantRpcStaNetworkEventServerCertificateAvailable);
+	SupplicantRegisterEventHandler(
+		SUPPLICANT_STA_NETWORK_ON_PERMANENT_ID_REQ_DENIED_IND,
+		&SupplicantRpcStaNetworkEventPermanentIdReqDenied);
 
 	return true;
 }
