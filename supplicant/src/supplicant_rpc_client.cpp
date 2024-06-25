@@ -29,7 +29,6 @@ static const std::string SUPPLICANT_SOMEIP_CLIENT_NAME =
 static std::shared_ptr<SomeipClient> client;
 static std::vector<uint16_t> events;
 static std::map<uint16_t, EventDataHandler> event_handler_map;
-static std::map<uint16_t, RequestDataHandler> request_handler_map;
 
 static bool SupplicantRpcInitEventHandler()
 {
@@ -37,15 +36,12 @@ static bool SupplicantRpcInitEventHandler()
 		ALOGE("Supplicant rpc init events fail");
 		return false;
 	}
-	return true;
-}
 
-static bool SupplicantRpcInitRequestHandler()
-{
 	if (!SupplicantRpcInitCertificateRequests()) {
 		ALOGE("Supplicant rpc init request handler fail");
 		return false;
 	}
+
 	return true;
 }
 
@@ -66,37 +62,12 @@ static void SupplicantRpcEventHandler(std::shared_ptr<SomeipMessage> event)
 	handler(event->getData(), event->getLength());
 }
 
-static void SupplicantRpcRequestHandler(std::shared_ptr<SomeipMessage> request)
-{
-	RequestDataHandler handler = nullptr;
-	uint16_t methodId = request->getMethodId();
-	auto item = request_handler_map.find(methodId);
-	if (item != request_handler_map.end())
-		handler = item->second;
-	if (!handler) {
-		ALOGE("Received unsupported request 0x%x", methodId);
-		return;
-	}
-
-	ALOGD("Received rpc request 0x%x", methodId);
-
-	std::vector<uint8_t> data;
-	handler(request->getData(), request->getLength(), data);
-
-	std::shared_ptr<SomeipMessage> response =
-		std::make_shared<SomeipMessage>(request->createResponse(data));
-	client->sendMessage(response);
-}
-
 static void SupplicantRpcMessageHandler(std::shared_ptr<SomeipMessage> message)
 {
-	if (!message)
+	if (!message || !message->isEvent())
 		return;
 
-	if (message->isEvent())
-		SupplicantRpcEventHandler(message);
-	else if (message->isRequest())
-		SupplicantRpcRequestHandler(message);
+	SupplicantRpcEventHandler(message);
 }
 
 static void SupplicantRpcAvailabilityHandler(bool available)
@@ -115,7 +86,6 @@ static void SupplicantRpcAvailabilityHandler(bool available)
 bool SupplicantSomeipClientInit()
 {
 	SupplicantRpcInitEventHandler();
-	SupplicantRpcInitRequestHandler();
 
 	SomeipCallback callback(&SupplicantRpcAvailabilityHandler,
 		nullptr, &SupplicantRpcMessageHandler);
@@ -140,7 +110,6 @@ void SupplicantSomeipClientDeinit()
 
 	events.clear();
 	event_handler_map.clear();
-	request_handler_map.clear();
 }
 
 bool SupplicantSomeipClientStart()
@@ -163,9 +132,13 @@ void SupplicantRegisterEventHandler(uint16_t id, EventDataHandler handler)
 	event_handler_map[id] = handler;
 }
 
-void SupplicantRegisterRequestHandler(uint16_t id, RequestDataHandler handler)
+void SupplicantSendRequest(uint16_t method_id,
+        const std::vector<uint8_t>& payload)
 {
-	request_handler_map[id] = handler;
+	if (!client)
+		return;
+
+	client->sendRequest(method_id, payload);
 }
 
 std::shared_ptr<SomeipMessage> SupplicantSendRequestAndRecvReply(

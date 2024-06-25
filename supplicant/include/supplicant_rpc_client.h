@@ -11,8 +11,6 @@
 #include "supplicant_rpc_common.h"
 
 typedef std::function<void(uint8_t*, size_t)> EventDataHandler;
-typedef std::function<void(uint8_t*, size_t, std::vector<uint8_t>&)>
-	RequestDataHandler;
 
 bool SupplicantSomeipClientInit();
 void SupplicantSomeipClientDeinit();
@@ -21,7 +19,9 @@ bool SupplicantSomeipClientStart();
 void SupplicantSomeipClientStop();
 
 void SupplicantRegisterEventHandler(uint16_t id, EventDataHandler handler);
-void SupplicantRegisterRequestHandler(uint16_t id, RequestDataHandler handler);
+
+void SupplicantSendRequest(uint16_t method_id,
+	const std::vector<uint8_t>& payload);
 
 std::shared_ptr<qti::hal::rpc::SomeipMessage>
 	SupplicantSendRequestAndRecvReply(uint16_t method_id,
