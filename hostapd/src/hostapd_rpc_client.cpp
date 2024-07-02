@@ -6,218 +6,189 @@
 #include <android-base/logging.h>
 #include <android/binder_process.h>
 #include <android/binder_manager.h>
-#include <chrono>
+#include <hostapd_msg_common.h>
 #include <someip_common_def.h>
 #include <utils/Log.h>
 
 #include "hostapd_rpc_client.h"
 #include "hostapd_rpc_event.h"
-#include "hostapd_rpc_message.h"
 
-namespace {
-#define WAIT_REPLY_TIMEOUT_MICROSECOND  500
+using aidl::android::hardware::wifi::hostapd::HostapdRpcInitEvents;
+using qti::hal::rpc::SomeipCallback;
+using qti::hal::rpc::SomeipClient;
+using qti::hal::rpc::SomeipContext;
+using qti::hal::rpc::SomeipMessage;
+
 static uint16_t HOSTAPD_INSTANCE_ID = 0x4440;
 static uint16_t HOSTAPD_EVNTGROUP_ID = 0xDDD0;
 static const std::string HOSTAPD_SOMEIP_CLIENT_NAME =
 	"hostapd_someip_client";
-}
 
-namespace qti {
-namespace hal {
-namespace rpc {
+static std::shared_ptr<SomeipClient> client;
+static std::vector<uint16_t> events;
+static std::map<uint16_t, EventDataHandler> event_handler_map;
 
-using aidl::android::hardware::wifi::hostapd::HostapdRpcInitEvents;
+static std::shared_ptr<HostapdRpc> hostapd_aidl_service;
 
-HostapdRpcClient *HostapdRpcClient::rpc_client_ = NULL;
-
-HostapdRpcClient::HostapdRpcClient()
-	: state_(RpcState::STOPPED)
+static bool HostapdSomeipInitEvents()
 {
-}
-
-HostapdRpcClient* HostapdRpcClient::getRpcClient()
-{
-	if (!rpc_client_)
-		rpc_client_ = new HostapdRpcClient();
-	return rpc_client_;
-}
-
-void HostapdRpcClient::destroyRpcClient()
-{
-	if (!rpc_client_)
-		return;
-
-	rpc_client_->stop();
-	rpc_client_->deinit();
-	delete rpc_client_;
-	rpc_client_ = NULL;
-}
-
-bool HostapdRpcClient::init()
-{
-	HostapdRpcInitEvents();
-
-	SomeipContext context(WIFI_HOSTAPD_SERVICE_ID,
-		HOSTAPD_INSTANCE_ID, HOSTAPD_EVNTGROUP_ID, events_);
-	context.callback.availability_handler =
-		std::bind(&HostapdRpcClient::remoteServiceAailabilityHandler,
-			this, std::placeholders::_1);
-	context.callback.message_handler =
-		std::bind(&HostapdRpcClient::recvMessage, this,
-			std::placeholders::_1);
-	client_ = std::make_shared<SomeipClient>(
-		HOSTAPD_SOMEIP_CLIENT_NAME, context);
-	return client_ && client_->init();
-}
-
-void HostapdRpcClient::deinit()
-{
-	if (client_) {
-		client_->deinit();
-		client_.reset();
-	}
-
-	events_.clear();
-	event_handler_map_.clear();
-}
-
-bool HostapdRpcClient::start()
-{
-	if (!client_)
+	if (!HostapdRpcInitEvents())
 		return false;
-
-	thread_ = std::make_shared<std::thread>([this]() {client_->start();});
-	if (!thread_->joinable())
-		return false;
-
-	state_ = RpcState::STARTED;
 
 	return true;
 }
 
-void HostapdRpcClient::stop()
+static bool HostapdRegisterAidlService()
 {
-	if (!client_ || !thread_)
-		return;
-
-	if (state_ == RpcState::STOPPED)
-		return; // Already stopped.
-
-	client_->stop();
-	thread_->join();
-	thread_.reset();
-	state_ = RpcState::STOPPED;
-}
-
-bool HostapdRpcClient::sendRequest(uint16_t method_id,
-	const std::vector<uint8_t>& data)
-{
-	if (!client_)
-		return false;
-
-	ALOGD("RPC: send someip request with id 0x%x", method_id);
-	return client_->sendRequest(method_id, data);
-}
-
-std::shared_ptr<SomeipMessage> HostapdRpcClient::waitForResponse()
-{
-	std::chrono::steady_clock::time_point elapsed(
-		std::chrono::steady_clock::now() +
-		std::chrono::milliseconds(WAIT_REPLY_TIMEOUT_MICROSECOND));
-
-	std::unique_lock<std::mutex> lock(mutex_);
-	if (condition_.wait_until(lock, elapsed) == std::cv_status::timeout) {
-		ALOGE("Timeout waiting for rpc response");
-		return nullptr;
-	}
-
-	return std::move(response_);
-}
-
-void HostapdRpcClient::registerEventHandler(uint16_t id,
-	EventDataHandler handler)
-{
-	events_.push_back(id);
-	event_handler_map_[id] = handler;
-}
-
-bool HostapdRpcClient::registerAidlService()
-{
-	aidl_service_ = ndk::SharedRefBase::make<HostapdRpc>();
-	if (!aidl_service_)
+	hostapd_aidl_service = ndk::SharedRefBase::make<HostapdRpc>();
+	if (!hostapd_aidl_service)
 		return false;
 
 	ALOGD("Add service");
 	std::string instance = std::string() +
 		HostapdRpc::descriptor + "/default";
-	if (AServiceManager_addService(aidl_service_->asBinder().get(),
+	if (AServiceManager_addService(
+		hostapd_aidl_service->asBinder().get(),
 		instance.c_str()) != STATUS_OK) {
-		aidl_service_.reset();
+		hostapd_aidl_service.reset();
 		return false;
 	}
 
 	return true;
 }
 
-std::shared_ptr<HostapdRpc> HostapdRpcClient::getAidlService()
-{
-	return aidl_service_;
-}
-
-void HostapdRpcClient::remoteServiceAailabilityHandler(bool available)
+static void HostapdRpcAvailabilityHandler(bool available)
 {
 	if (available) {
 		ALOGI("RPC client connection available.");
-		if (state_ == RpcState::STARTED) {
-			state_ = RpcState::AVAILABLE;
-
-			registerAidlService();
-		}
+		HostapdRegisterAidlService();
 	} else {
 		ALOGI("RPC client connection unavailable.");
-		if (state_ == RpcState::AVAILABLE) {
-			state_ = RpcState::STOPPED;
-			LOG(FATAL) << "hostapd rpc connection lost.";
-		}
+		LOG(FATAL) << "hostapd rpc connection lost.";
 	}
 }
 
-void HostapdRpcClient::recvMessage(std::shared_ptr<SomeipMessage> message)
-{
-	if (!message)
-		return;
-
-	if (message->isResponse())
-		processResponse(message);
-	else if (message->isEvent())
-		processEvent(message);
-}
-
-void HostapdRpcClient::processEvent(std::shared_ptr<SomeipMessage> event)
+static void HostapdRpcProcessEvent(std::shared_ptr<SomeipMessage> event)
 {
 	EventDataHandler handler = nullptr;
-	uint16_t methodId = event->getMethodId();
-	auto item = event_handler_map_.find(methodId);
-	if (item != event_handler_map_.end())
+	uint16_t method_id = event->getMethodId();
+	auto item = event_handler_map.find(method_id);
+	if (item != event_handler_map.end())
 		handler = item->second;
 	if (!handler) {
-		ALOGE("Received unsupported event 0x%x", methodId);
+		ALOGE("Received unsupported event 0x%x", method_id);
 		return;
 	}
 
-	ALOGD("Received rpc event 0x%x", methodId);
+	ALOGD("Received rpc event 0x%x", method_id);
 
 	handler(event->getData(), event->getLength());
 }
 
-void HostapdRpcClient::processResponse(std::shared_ptr<SomeipMessage> response)
+static void HostapdRpcMessageHandler(std::shared_ptr<SomeipMessage> message)
 {
-	response_ = response;
-	condition_.notify_one();
+	if (!message || !message->isEvent())
+		return;
 
-	ALOGD("Received rpc response 0x%x", response->getMethodId());
+	HostapdRpcProcessEvent(message);
 }
 
-}  // namespace rpc
-}  // namespace hal
-}  // namespace qti
+ndk::ScopedAStatus HostapdCreateStatus(int32_t code, const char* description)
+{
+	/* Successful case */
+	if (!code)
+		return ndk::ScopedAStatus::ok();
+
+	/* Fail case */
+	if (description)
+		return ndk::ScopedAStatus::fromServiceSpecificErrorWithMessage(
+			code, description);
+	else
+		return ndk::ScopedAStatus::fromServiceSpecificError(code);
+}
+
+ndk::ScopedAStatus HostapdCreateStatus(HostapdStatusCode code,
+	const char* description)
+{
+	return HostapdCreateStatus(static_cast<int32_t>(code), description);
+}
+
+bool HostapdSomeipClientInit()
+{
+	HostapdSomeipInitEvents();
+
+	SomeipContext context(WIFI_HOSTAPD_SERVICE_ID,
+		HOSTAPD_INSTANCE_ID, HOSTAPD_EVNTGROUP_ID, events);
+	SomeipCallback callback(&HostapdRpcAvailabilityHandler,
+		nullptr, &HostapdRpcMessageHandler);
+	context.registerCallback(callback);
+
+	client = std::make_shared<SomeipClient>(
+		HOSTAPD_SOMEIP_CLIENT_NAME, context);
+	if (!client)
+		return false;
+
+	return client->init();
+}
+
+void HostapdSomeipClientDeinit()
+{
+	if (client) {
+		client->deinit();
+		client.reset();
+	}
+
+	events.clear();
+	event_handler_map.clear();
+}
+
+bool HostapdSomeipClientStart()
+{
+	if (!client)
+		return false;
+
+	return client->start(true);
+}
+
+void HostapdSomeipClientStop()
+{
+	if (client)
+		client->stop();
+}
+
+void HostapdRegisterEventHandler(uint16_t id, EventDataHandler handler)
+{
+	events.push_back(id);
+	event_handler_map[id] = handler;
+}
+
+std::shared_ptr<HostapdRpc> HostapdGetAidlService()
+{
+	return hostapd_aidl_service;
+}
+
+std::shared_ptr<SomeipMessage> HostapdSendRequestAndRecvReply(
+	uint16_t method_id, const std::vector<uint8_t>& payload)
+{
+	if (!client)
+		return nullptr;
+
+	return client->sendRequestAndWaitForReply(method_id, payload);
+}
+
+ndk::ScopedAStatus HostapdSendMessageAndRecvReplyStatus(uint16_t method_id,
+	const std::vector<uint8_t>& payload)
+{
+	auto resp = HostapdSendRequestAndRecvReply(method_id, payload);
+	if (!resp)
+		return HostapdCreateStatus(HostapdStatusCode::FAILURE_UNKNOWN);
+
+	HalStatusParam param;
+	if (!HostapdParseHalStatus(resp->getData(), resp->getLength(), param)) {
+		ALOGE("Received invalid response status.");
+		return HostapdCreateStatus(
+			HostapdStatusCode::FAILURE_ARGS_INVALID);
+	}
+
+	return HostapdCreateStatus(param.status, param.info.c_str());
+}

@@ -46,8 +46,7 @@ LOCAL_SRC_FILES := \
     src/hostapd_rpc.cpp \
     src/hostapd_rpc_api.cpp \
     src/hostapd_rpc_client.cpp \
-    src/hostapd_rpc_event.cpp \
-    src/hostapd_rpc_message.cpp
+    src/hostapd_rpc_event.cpp
 LOCAL_SHARED_LIBRARIES := \
     android.hardware.wifi.hostapd-V1-ndk \
     libbinder_ndk \
