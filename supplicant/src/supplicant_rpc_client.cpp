@@ -3,92 +3,197 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-#include <thread>
-
-#include <someip_api.h>
+#include <android-base/logging.h>
 #include <someip_common_def.h>
+#include <supplicant_msg_common.h>
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#include "supplicant_rpc_certificate.h"
 #include "supplicant_rpc_client.h"
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_event.h"
 
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
+using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitCertificateRequests;
+using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitEvents;
+using qti::hal::rpc::SomeipCallback;
+using qti::hal::rpc::SomeipClient;
+using qti::hal::rpc::SomeipContext;
+using qti::hal::rpc::SomeipMessage;
 
-#define MAX_SOMEIP_START_TIMEOUT_IN_SEC		60
+static uint16_t SUPPLICANT_INSTANCE_ID = 0x3330;
+static uint16_t SUPPLICANT_EVNTGROUP_ID = 0xCCC0;
+static const std::string SUPPLICANT_SOMEIP_CLIENT_NAME =
+	"supplicant_someip_client";
 
-#define SUPPLICANT_INSTANCE_ID			((uint16_t)0x3330)
-#define SUPPLICANT_EVNTGROUP_ID			((uint16_t)0xCCC0)
+static std::shared_ptr<SomeipClient> client;
+static std::vector<uint16_t> events;
+static std::map<uint16_t, EventDataHandler> event_handler_map;
+static std::map<uint16_t, RequestDataHandler> request_handler_map;
 
-#define SUPPLICANT_SOMEIP_CLINET_NAME		"supplicant_someip_client"
-
-static SomeipRegisterInfo client_info;
-static std::shared_ptr<std::thread> supplicant_rpc_client_thread_t;
-
-static void SupplicantRpcConnectionHandler(bool available)
+static bool SupplicantRpcInitEventHandler()
 {
-	AidlRpcManager *manager = AidlRpcManager::getInstance();
-	if (manager)
-		manager->rpcConnectionHandler(available);
+	if (!SupplicantRpcInitEvents()) {
+		ALOGE("Supplicant rpc init events fail");
+		return false;
+	}
+	return true;
 }
 
-static bool SupplicantInitRpcClient()
+static bool SupplicantRpcInitRequestHandler()
 {
-	client_info.context.app_name = SUPPLICANT_SOMEIP_CLINET_NAME;
-	client_info.context.service_id = WIFI_SUPPLICANT_SERVICE_ID;
-	client_info.context.service_instance_id = SUPPLICANT_INSTANCE_ID;
-
-	client_info.context.eventgroup_id = SUPPLICANT_EVNTGROUP_ID;
-	client_info.context.event_id = supplicant_event_array;
-	client_info.context.event_id_number = SUPPLICANT_EVENT_COUNTS;
-
-	client_info.dataCallback = &SupplicantRecvMessageHandler;
-	client_info.availableCallback = &SupplicantRpcConnectionHandler;
-
-	return someip_init(&client_info);
+	if (!SupplicantRpcInitCertificateRequests()) {
+		ALOGE("Supplicant rpc init request handler fail");
+		return false;
+	}
+	return true;
 }
 
-static void SupplicantRpcClientThreadHandler()
+static void SupplicantRpcEventHandler(std::shared_ptr<SomeipMessage> event)
 {
-	uint32_t timeout_in_sec = 1;
-	uint32_t total_timeout = 0;
+	EventDataHandler handler = nullptr;
+	uint16_t methodId = event->getMethodId();
+	auto item = event_handler_map.find(methodId);
+	if (item != event_handler_map.end())
+		handler = item->second;
+	if (!handler) {
+		ALOGE("Received unsupported event 0x%x", methodId);
+		return;
+	}
 
-	while (true) {
-		if (someip_open())
-			break;
+	ALOGD("Received rpc event 0x%x", methodId);
 
-		ALOGE("Failed to start SomeIP Client.");
-		/* Start someip every 1 second, until timeout occurs */
-		if (total_timeout < MAX_SOMEIP_START_TIMEOUT_IN_SEC) {
-			sleep(timeout_in_sec);
-			total_timeout += timeout_in_sec;
-		} else {
-			ALOGE("fail to start someip in %d sec", total_timeout);
-			break;
-		}
+	handler(event->getData(), event->getLength());
+}
+
+static void SupplicantRpcRequestHandler(std::shared_ptr<SomeipMessage> request)
+{
+	RequestDataHandler handler = nullptr;
+	uint16_t methodId = request->getMethodId();
+	auto item = request_handler_map.find(methodId);
+	if (item != request_handler_map.end())
+		handler = item->second;
+	if (!handler) {
+		ALOGE("Received unsupported request 0x%x", methodId);
+		return;
+	}
+
+	ALOGD("Received rpc request 0x%x", methodId);
+
+	std::vector<uint8_t> data;
+	handler(request->getData(), request->getLength(), data);
+
+	std::shared_ptr<SomeipMessage> response =
+		std::make_shared<SomeipMessage>(request->createResponse(data));
+	client->sendMessage(response);
+}
+
+static void SupplicantRpcMessageHandler(std::shared_ptr<SomeipMessage> message)
+{
+	if (!message)
+		return;
+
+	if (message->isEvent())
+		SupplicantRpcEventHandler(message);
+	else if (message->isRequest())
+		SupplicantRpcRequestHandler(message);
+}
+
+static void SupplicantRpcAvailabilityHandler(bool available)
+{
+	if (available) {
+		ALOGI("RPC client connection available.");
+		AidlRpcManager* manager = AidlRpcManager::getInstance();
+		if (manager)
+			manager->rpcServiceReady();
+	} else {
+		ALOGI("RPC client connection unavailable.");
+		LOG(FATAL) << "wpa_supplicant rpc connection lost.";
 	}
 }
 
-int SupplicantStartRpcClient()
+bool SupplicantSomeipClientInit()
 {
-	if (!SupplicantInitRpcClient()) {
-		ALOGE("Can't initialize application %s",
-		      SUPPLICANT_SOMEIP_CLINET_NAME);
-		return -1;
+	SupplicantRpcInitEventHandler();
+	SupplicantRpcInitRequestHandler();
+
+	SomeipCallback callback(&SupplicantRpcAvailabilityHandler,
+		nullptr, &SupplicantRpcMessageHandler);
+	SomeipContext context(WIFI_SUPPLICANT_SERVICE_ID,
+		SUPPLICANT_INSTANCE_ID, SUPPLICANT_EVNTGROUP_ID, events);
+	context.registerCallback(callback);
+
+	client = std::make_shared<SomeipClient>(
+		SUPPLICANT_SOMEIP_CLIENT_NAME, context);
+	if (!client)
+		return false;
+
+	return client->init();
+}
+
+void SupplicantSomeipClientDeinit()
+{
+	if (client) {
+		client->deinit();
+		client.reset();
 	}
 
-	supplicant_rpc_client_thread_t =
-		std::make_shared<std::thread>(&SupplicantRpcClientThreadHandler);
-
-	return 0;
+	events.clear();
+	event_handler_map.clear();
+	request_handler_map.clear();
 }
-void SupplicantStopRpcClient()
+
+bool SupplicantSomeipClientStart()
 {
-	someip_close();
+	if (!client)
+		return false;
 
-	if (supplicant_rpc_client_thread_t)
-		if (supplicant_rpc_client_thread_t->joinable())
-			supplicant_rpc_client_thread_t->join();
+	return client->start(true);
+}
 
-	someip_deinit();
+void SupplicantSomeipClientStop()
+{
+	if (client)
+		client->stop();
+}
+
+void SupplicantRegisterEventHandler(uint16_t id, EventDataHandler handler)
+{
+	events.push_back(id);
+	event_handler_map[id] = handler;
+}
+
+void SupplicantRegisterRequestHandler(uint16_t id, RequestDataHandler handler)
+{
+	request_handler_map[id] = handler;
+}
+
+std::shared_ptr<SomeipMessage> SupplicantSendRequestAndRecvReply(
+	uint16_t method_id, const std::vector<uint8_t>& payload)
+{
+	if (!client)
+		return nullptr;
+
+	return client->sendRequestAndWaitForReply(method_id, payload);
+}
+
+ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(uint16_t method_id,
+	const std::vector<uint8_t>& payload)
+{
+	auto response = SupplicantSendRequestAndRecvReply(method_id, payload);
+	if (!response) {
+		ALOGE("No response message received for 0x%x", method_id);
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_INVALID);
+	}
+
+	HalStatusParam param;
+	if (!SupplicantParseHalStatus(response->getData(),
+		response->getLength(), param)) {
+		ALOGE("Received invalid response status.");
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_ARGS_INVALID);
+	}
+
+	return SupplicantCreateStatus(param.status, param.info.c_str());
 }

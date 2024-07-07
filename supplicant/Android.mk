@@ -51,20 +51,26 @@ LOCAL_CPPFLAGS := $(L_CPPFLAGS)
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/include
 LOCAL_SRC_FILES := \
     src/aidl_rpc_manager.cpp \
+    src/certificate_utils.cpp \
     src/sta_iface_rpc.cpp \
     src/sta_network_rpc.cpp \
     src/supplicant_rpc.cpp \
-    src/supplicant_rpc_message.cpp \
-    src/supplicant_rpc_client.cpp
+    src/supplicant_rpc_certificate.cpp \
+    src/supplicant_rpc_client.cpp \
+    src/supplicant_rpc_event.cpp
 LOCAL_SHARED_LIBRARIES := \
     android.hardware.wifi.supplicant-V2-ndk \
+    android.system.keystore2-V1-ndk \
     libbinder_ndk \
     libbase \
-    libutils \
+    libcrypto \
     liblog \
     libqti_rpc_common_util \
     libqti_someip_util \
-    libqti-wifi-supplicant-message
+    libqti-wifi-supplicant-message \
+    libssl \
+    libutils \
+    libvsomeip3
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
 include $(BUILD_SHARED_LIBRARY)

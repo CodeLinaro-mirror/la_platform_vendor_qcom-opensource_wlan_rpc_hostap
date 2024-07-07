@@ -89,7 +89,7 @@ public:
 
 	int startRpcClient();
 	void stopRpcClient();
-	void rpcConnectionHandler(bool available);
+	void rpcServiceReady();
 
 	int registerAidlService();
 	int registerInterface(IfaceType type, const std::string& ifname,
@@ -141,8 +141,8 @@ public:
 		const std::shared_ptr<ISupplicantStaNetworkCallback> &callback);
 	int registerNonStandardCertCallbackAidlObject(
 		const std::shared_ptr<INonStandardCertCallback> &callback);
-	ssize_t getCertificate(const char* alias, uint8_t** value);
-	ssize_t listAliases(const char *prefix, char ***aliases);
+	std::optional<std::vector<uint8_t>> getCertificate(const char* alias);
+	std::optional<std::vector<std::string>> listAliases(const char *prefix);
 #ifdef CONFIG_RPC_VENDOR_AIDL
 	int registerVendorAidlService(struct wpa_global *global);
 	int getVendorStaIfaceAidlObjectByIfname(
@@ -184,9 +184,6 @@ private:
 		const std::function<ndk::ScopedAStatus(
 		std::shared_ptr<ISupplicantVendorStaIfaceCallback>)> &method);
 #endif
-
-	enum class RpcState {STOPPED, STARTED, AVAILABLE};
-	RpcState state_;
 
 	// Singleton instance of this class.
 	static AidlRpcManager *instance_;
