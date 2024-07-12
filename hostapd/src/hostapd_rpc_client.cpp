@@ -14,6 +14,7 @@
 #include "hostapd_rpc_event.h"
 
 using aidl::android::hardware::wifi::hostapd::HostapdRpcInitEvents;
+using qti::hal::rpc::Someip;
 using qti::hal::rpc::SomeipCallback;
 using qti::hal::rpc::SomeipClient;
 using qti::hal::rpc::SomeipContext;
@@ -57,14 +58,22 @@ static bool HostapdRegisterAidlService()
 	return true;
 }
 
-static void HostapdRpcAvailabilityHandler(bool available)
+static void HostapdRpcAvailabilityHandler(uint16_t service_id,
+	uint16_t instance_id, bool available)
 {
+	ALOGI("RPC service [%04x:%04x] %s.", service_id, instance_id,
+		available ? "available" : "unavailable");
+
 	if (available) {
-		ALOGI("RPC client connection available.");
-		HostapdRegisterAidlService();
+		if (!HostapdRegisterAidlService())
+			ALOGE("Add hostapd aidl service fail.");
 	} else {
-		ALOGI("RPC client connection unavailable.");
-		LOG(FATAL) << "hostapd rpc connection lost.";
+		ALOGE("hostapd rpc connection lost.");
+
+		HostapdSomeipClientStop();
+		HostapdSomeipClientDeinit();
+
+		raise(SIGTERM);
 	}
 }
 
@@ -117,18 +126,21 @@ bool HostapdSomeipClientInit()
 {
 	HostapdSomeipInitEvents();
 
+	SomeipCallback callback(&HostapdRpcAvailabilityHandler,
+		&HostapdRpcMessageHandler);
 	SomeipContext context(WIFI_HOSTAPD_SERVICE_ID,
 		HOSTAPD_INSTANCE_ID, HOSTAPD_EVNTGROUP_ID, events);
-	SomeipCallback callback(&HostapdRpcAvailabilityHandler,
-		nullptr, &HostapdRpcMessageHandler);
-	context.registerCallback(callback);
 
+	Someip::setup(callback);
 	client = std::make_shared<SomeipClient>(
 		HOSTAPD_SOMEIP_CLIENT_NAME, context);
-	if (!client)
+	if (!client) {
+		ALOGE("Hostapd rpc client init fail");
+		Someip::destroy();
 		return false;
+	}
 
-	return client->init();
+	return true;
 }
 
 void HostapdSomeipClientDeinit()
@@ -136,6 +148,7 @@ void HostapdSomeipClientDeinit()
 	if (client) {
 		client->deinit();
 		client.reset();
+		Someip::destroy();
 	}
 
 	events.clear();
