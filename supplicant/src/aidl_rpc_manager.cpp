@@ -274,11 +274,6 @@ void AidlRpcManager::stopRpcClient()
 	ALOGI("RPC client stopped.");
 }
 
-void AidlRpcManager::rpcServiceReady()
-{
-	registerAidlService();
-}
-
 int AidlRpcManager::registerAidlService()
 {
 	// Create the main aidl service object and register it.

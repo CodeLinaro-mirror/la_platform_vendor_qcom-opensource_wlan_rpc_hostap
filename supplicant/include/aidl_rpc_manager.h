@@ -89,7 +89,6 @@ public:
 
 	int startRpcClient();
 	void stopRpcClient();
-	void rpcServiceReady();
 
 	int registerAidlService();
 	int registerInterface(IfaceType type, const std::string& ifname,
