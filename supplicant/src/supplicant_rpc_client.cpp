@@ -9,12 +9,16 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#ifdef CONFIG_RPC_CERTIFICATE
 #include "supplicant_rpc_certificate.h"
+#endif
 #include "supplicant_rpc_client.h"
 #include "supplicant_rpc_event.h"
 
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
+#ifdef CONFIG_RPC_CERTIFICATE
 using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitCertificateRequests;
+#endif
 using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitEvents;
 using qti::hal::rpc::SomeipCallback;
 using qti::hal::rpc::SomeipClient;
@@ -37,10 +41,12 @@ static bool SupplicantRpcInitEventHandler()
 		return false;
 	}
 
+#ifdef CONFIG_RPC_CERTIFICATE
 	if (!SupplicantRpcInitCertificateRequests()) {
 		ALOGE("Supplicant rpc init request handler fail");
 		return false;
 	}
+#endif
 
 	return true;
 }

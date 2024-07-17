@@ -141,8 +141,10 @@ public:
 		const std::shared_ptr<ISupplicantStaNetworkCallback> &callback);
 	int registerNonStandardCertCallbackAidlObject(
 		const std::shared_ptr<INonStandardCertCallback> &callback);
+#ifdef CONFIG_RPC_CERTIFICATE
 	std::optional<std::vector<uint8_t>> getCertificate(const char* alias);
 	std::optional<std::vector<std::string>> listAliases(const char *prefix);
+#endif
 #ifdef CONFIG_RPC_VENDOR_AIDL
 	int registerVendorAidlService(struct wpa_global *global);
 	int getVendorStaIfaceAidlObjectByIfname(

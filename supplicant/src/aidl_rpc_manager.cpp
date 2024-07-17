@@ -46,7 +46,9 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#ifdef CONFIG_RPC_CERTIFICATE
 #include "certificate_utils.h"
+#endif
 #include "supplicant_rpc_client.h"
 #ifdef CONFIG_RPC_VENDOR_AIDL
 #include "vendorsta_iface.h"
@@ -642,6 +644,7 @@ int AidlRpcManager::registerNonStandardCertCallbackAidlObject(
 	return 0;
 }
 
+#ifdef CONFIG_RPC_CERTIFICATE
 std::optional<std::vector<uint8_t>> AidlRpcManager::getCertificate(
 	const char* alias)
 {
@@ -665,6 +668,7 @@ std::optional<std::vector<std::string>> AidlRpcManager::listAliases(
 	return certificate_utils::listAliases(prefix,
 		non_standard_cert_callback_);
 }
+#endif
 
 #ifdef CONFIG_RPC_VENDOR_AIDL
 int AidlRpcManager::getVendorStaIfaceAidlObjectByIfname(
