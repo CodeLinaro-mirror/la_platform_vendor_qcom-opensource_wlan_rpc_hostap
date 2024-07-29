@@ -44,8 +44,7 @@
 #include "p2p_iface.h"
 #endif
 #include "supplicant_rpc.h"
-#include "supplicant_rpc_common.h"
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_client.h"
 
 namespace {
 // Pre-populated interface params for interfaces controlled by wpa_supplicant.
@@ -366,7 +365,8 @@ ndk::ScopedAStatus SupplicantRpc::terminate()
 	if (manager)
 		manager->destroyInstance();
 
-	return status;
+	/* Always successful for local termination */
+	return ndk::ScopedAStatus::ok();
 }
 
 #ifdef CONFIG_RPC_P2P
@@ -546,20 +546,8 @@ ndk::ScopedAStatus SupplicantRpc::registerNonStandardCertCallbackInternal(
 ndk::ScopedAStatus SupplicantRpc::setDebugParamsInternal(
 	DebugLevel level, bool show_timestamp, bool show_keys)
 {
-	std::vector<uint8_t> payload;
-	if (!SupplicantSerializeSetDebugParamsReq(
-		level, show_timestamp, show_keys, payload)) {
-		ALOGE("Serialize set debug params request fail");
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_ARGS_INVALID);
-	}
-
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_SET_DEBUG_PARAMS_REQ, payload);
-	if (!status.isOk())
-		ALOGE("RPC: set debug params fail");
-
-	return status;
+	ALOGD("Skip RPC set debug request as remote can handle it.");
+	return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SupplicantRpc::setConcurrencyPriorityInternal(IfaceType type)

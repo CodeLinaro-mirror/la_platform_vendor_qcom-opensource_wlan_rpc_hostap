@@ -40,8 +40,7 @@
 #include "aidl_rpc_manager.h"
 #include "sta_iface_rpc.h"
 #include "sta_network_rpc.h"
-#include "supplicant_rpc_common.h"
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_client.h"
 
 namespace {
 using aidl::android::hardware::wifi::supplicant::AuthAlgMask;
@@ -49,7 +48,6 @@ using aidl::android::hardware::wifi::supplicant::EapMethod;
 using aidl::android::hardware::wifi::supplicant::EapPhase2Method;
 using aidl::android::hardware::wifi::supplicant::GroupCipherMask;
 using aidl::android::hardware::wifi::supplicant::GroupMgmtCipherMask;
-using aidl::android::hardware::wifi::supplicant::ISupplicantStaNetwork;
 using aidl::android::hardware::wifi::supplicant::KeyMgmtMask;
 using aidl::android::hardware::wifi::supplicant::PairwiseCipherMask;
 using aidl::android::hardware::wifi::supplicant::ProtoMask;
