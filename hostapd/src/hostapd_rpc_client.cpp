@@ -173,7 +173,10 @@ std::shared_ptr<SomeipMessage> HostapdSendRequestAndRecvReply(
 	if (!client)
 		return nullptr;
 
-	return client->sendRequestAndWaitForReply(method_id, payload);
+	auto request = std::make_shared<SomeipMessage>(
+		SomeipMessage::createRequest(WIFI_HOSTAPD_SERVICE_ID,
+			HOSTAPD_INSTANCE_ID, method_id, payload, true));
+	return client->sendRequestAndWaitForReply(request);
 }
 
 ndk::ScopedAStatus HostapdSendMessageAndRecvReplyStatus(uint16_t method_id,
