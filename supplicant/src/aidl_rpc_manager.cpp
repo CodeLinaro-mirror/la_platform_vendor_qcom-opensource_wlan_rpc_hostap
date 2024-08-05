@@ -46,6 +46,9 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#ifdef CONFIG_RPC_CERTIFICATE
+#include "certificate_utils.h"
+#endif
 #include "supplicant_rpc_client.h"
 #ifdef CONFIG_RPC_VENDOR_AIDL
 #include "vendorsta_iface.h"
@@ -221,7 +224,7 @@ using ::aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIface
 
 AidlRpcManager *AidlRpcManager::instance_ = NULL;
 
-AidlRpcManager::AidlRpcManager() : state_(RpcState::STOPPED) {}
+AidlRpcManager::AidlRpcManager() {}
 
 AidlRpcManager *AidlRpcManager::getInstance()
 {
@@ -248,17 +251,15 @@ int AidlRpcManager::startRpcClient()
 {
 	ALOGI("RPC client starting");
 
-	if (state_ != RpcState::STOPPED) {
-		ALOGI("RPC client already started.");
-		return 0;
-	}
-
-	if (SupplicantStartRpcClient()) {
-		ALOGE("RPC client start fail.");
+	if (!SupplicantSomeipClientInit()) {
+		ALOGE("RPC client init fail.");
 		return -1;
 	}
 
-	state_ = RpcState::STARTED;
+	if (!SupplicantSomeipClientStart()) {
+		ALOGE("RPC client start fail.");
+		return -1;
+	}
 
 	ALOGI("RPC client started");
 
@@ -267,35 +268,17 @@ int AidlRpcManager::startRpcClient()
 
 void AidlRpcManager::stopRpcClient()
 {
-	if (state_ == RpcState::STOPPED) {
-		ALOGI("RPC client already stopped.");
-		return;
-	}
-
 	ALOGI("RPC client stopping");
 
-	SupplicantStopRpcClient();
-
-	state_ = RpcState::STOPPED;
+	SupplicantSomeipClientStop();
+	SupplicantSomeipClientDeinit();
 
 	ALOGI("RPC client stopped.");
 }
 
-void AidlRpcManager::rpcConnectionHandler(bool available)
+void AidlRpcManager::rpcServiceReady()
 {
-	if (available) {
-		ALOGI("RPC client connection available.");
-		if (state_ == RpcState::STARTED) {
-			registerAidlService();
-			state_ = RpcState::AVAILABLE;
-		}
-	} else {
-		ALOGI("RPC client connection unavailable.");
-		if (state_ == RpcState::AVAILABLE) {
-			state_ = RpcState::STOPPED;
-			LOG(FATAL) << "wpa_supplicant rpc connection lost.";
-		}
-	}
+	registerAidlService();
 }
 
 int AidlRpcManager::registerAidlService()
@@ -633,14 +616,6 @@ int AidlRpcManager::addSupplicantCallbackAidlObject(
 			death_notifier_, callback, supplicant_callbacks_);
 }
 
-int AidlRpcManager::registerNonStandardCertCallbackAidlObject(
-	const std::shared_ptr<INonStandardCertCallback> &callback)
-{
-	if (callback == nullptr) return 1;
-	non_standard_cert_callback_ = callback;
-	return 0;
-}
-
 int AidlRpcManager::addStaIfaceCallbackAidlObject(
 	const std::string &ifname,
 	const std::shared_ptr<ISupplicantStaIfaceCallback> &callback)
@@ -658,6 +633,42 @@ int AidlRpcManager::addStaNetworkCallbackAidlObject(
 	return addCallbackAidlObjectToMap(
 		death_notifier_, key, callback, sta_network_callbacks_map_);
 }
+
+int AidlRpcManager::registerNonStandardCertCallbackAidlObject(
+	const std::shared_ptr<INonStandardCertCallback> &callback)
+{
+	if (callback == nullptr)
+		return 1;
+
+	non_standard_cert_callback_ = callback;
+	return 0;
+}
+
+#ifdef CONFIG_RPC_CERTIFICATE
+std::optional<std::vector<uint8_t>> AidlRpcManager::getCertificate(
+	const char* alias)
+{
+	if (!alias) {
+		ALOGE("Null pointer argument was passed to getCertificate");
+		return std::nullopt;
+	}
+
+	return certificate_utils::getCertificate(alias,
+		non_standard_cert_callback_);
+}
+
+std::optional<std::vector<std::string>> AidlRpcManager::listAliases(
+	const char *prefix)
+{
+	if (!prefix) {
+		ALOGE("Null pointer argument was passed to listAliases");
+		return std::nullopt;
+	}
+
+	return certificate_utils::listAliases(prefix,
+		non_standard_cert_callback_);
+}
+#endif
 
 #ifdef CONFIG_RPC_VENDOR_AIDL
 int AidlRpcManager::getVendorStaIfaceAidlObjectByIfname(
@@ -847,28 +858,6 @@ void AidlRpcManager::callWithEachVendorStaIfaceCallback(
 	callWithEachCallback(ifname, method, vendor_sta_iface_callbacks_map_);
 }
 #endif
-
-ssize_t AidlRpcManager::getCertificate(const char* alias, uint8_t** value)
-{
-	if (alias == nullptr || value == nullptr) {
-		ALOGE("Null pointer argument was passed to getCertificate");
-		return -1;
-	}
-
-	// TODO : Get certificate from non_standard_cert_callback.
-	return -1;
-}
-
-ssize_t AidlRpcManager::listAliases(const char *prefix, char ***aliases)
-{
-	if (prefix == nullptr || aliases == nullptr) {
-		ALOGE("Null pointer argument was passed to listAliases");
-		return -1;
-	}
-
-	// TODO : List Aliases from non_standard_cert_callback.
-	return -1;
-}
 
 }  // namespace supplicant
 }  // namespace wifi

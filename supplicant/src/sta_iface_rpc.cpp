@@ -40,24 +40,9 @@
 
 #include "aidl_rpc_manager.h"
 #include "sta_iface_rpc.h"
-#include "supplicant_rpc_common.h"
-#include "supplicant_rpc_message.h"
+#include "supplicant_rpc_client.h"
 
 namespace {
-using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
-using aidl::android::hardware::wifi::supplicant::BtCoexistenceMode;
-using aidl::android::hardware::wifi::supplicant::ConnectionCapabilities;
-#ifdef CONFIG_RPC_DPP
-using aidl::android::hardware::wifi::supplicant::DppCurve;
-using aidl::android::hardware::wifi::supplicant::DppResponderBootstrapInfo;
-#endif
-using aidl::android::hardware::wifi::supplicant::ISupplicant;
-using aidl::android::hardware::wifi::supplicant::ISupplicantStaIface;
-using aidl::android::hardware::wifi::supplicant::ISupplicantStaNetwork;
-using aidl::android::hardware::wifi::supplicant::KeyMgmtMask;
-using aidl::android::hardware::wifi::supplicant::RxFilterType;
-using aidl::android::hardware::wifi::supplicant::SupplicantStatusCode;
-
 constexpr uint32_t kMaxAnqpElems = 100;
 }  // namespace
 
