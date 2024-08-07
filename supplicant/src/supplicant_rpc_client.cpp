@@ -20,6 +20,7 @@ using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitCertificateRequests;
 #endif
 using aidl::android::hardware::wifi::supplicant::SupplicantRpcInitEvents;
+using qti::hal::rpc::Someip;
 using qti::hal::rpc::SomeipCallback;
 using qti::hal::rpc::SomeipClient;
 using qti::hal::rpc::SomeipContext;
@@ -76,16 +77,19 @@ static void SupplicantRpcMessageHandler(std::shared_ptr<SomeipMessage> message)
 	SupplicantRpcEventHandler(message);
 }
 
-static void SupplicantRpcAvailabilityHandler(bool available)
+static void SupplicantRpcAvailabilityHandler(uint16_t service_id,
+	uint16_t instance_id, bool available)
 {
+	ALOGI("RPC service [%04x:%04x] %s.", service_id, instance_id,
+		available ? "available" : "unavailable");
+
 	if (available) {
-		ALOGI("RPC client connection available.");
 		AidlRpcManager* manager = AidlRpcManager::getInstance();
-		if (manager)
-			manager->rpcServiceReady();
+		if (!manager || manager->registerAidlService())
+			ALOGE("RPC client register aidl interface fail");
 	} else {
-		ALOGI("RPC client connection unavailable.");
-		LOG(FATAL) << "wpa_supplicant rpc connection lost.";
+		ALOGE("wpa_supplicant rpc connection lost.");
+		AidlRpcManager::destroyInstance();
 	}
 }
 
@@ -94,17 +98,20 @@ bool SupplicantSomeipClientInit()
 	SupplicantRpcInitEventHandler();
 
 	SomeipCallback callback(&SupplicantRpcAvailabilityHandler,
-		nullptr, &SupplicantRpcMessageHandler);
+		&SupplicantRpcMessageHandler);
 	SomeipContext context(WIFI_SUPPLICANT_SERVICE_ID,
 		SUPPLICANT_INSTANCE_ID, SUPPLICANT_EVNTGROUP_ID, events);
-	context.registerCallback(callback);
 
+	Someip::setup(callback);
 	client = std::make_shared<SomeipClient>(
 		SUPPLICANT_SOMEIP_CLIENT_NAME, context);
-	if (!client)
+	if (!client) {
+		ALOGE("Supplicant rpc client init fail");
+		Someip::destroy();
 		return false;
+	}
 
-	return client->init();
+	return true;
 }
 
 void SupplicantSomeipClientDeinit()
@@ -112,6 +119,7 @@ void SupplicantSomeipClientDeinit()
 	if (client) {
 		client->deinit();
 		client.reset();
+		Someip::destroy();
 	}
 
 	events.clear();
