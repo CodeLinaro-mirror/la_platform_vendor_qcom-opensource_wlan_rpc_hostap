@@ -10,47 +10,30 @@
 
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 #include "supplicant_rpc_vendor_event.h"
 
 namespace {
 
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 
-template <typename ParamType>
-static bool SupplicantVendorStaIfaceParseEvent(uint8_t *data, size_t length,
-	int32_t& sta_iface_id, ParamType& param,
-	bool (*ParseIndFunc)(const uint8_t*, size_t, ParamType&))
-{
-	if (!data || length < 4) {
-		ALOGE("Event parse: invalid data length %d", length);
-		return false;
-	}
-
-	sta_iface_id = CONVERT_INT32_FROM_VECTOR(data, length - 4);
-
-	if (!ParseIndFunc)
-		return false;
-
-	return ParseIndFunc(data, length - 4, param);
-}
-
 template <typename CallbackFuncT, typename... Args>
-static void SupplicantRpcCallVendorStaIfaceCallback(int32_t sta_iface_id,
-	CallbackFuncT&& cb_func, Args&&... args)
+static void SupplicantRpcCallVendorStaIfaceCallback(int32_t staIfaceId,
+	CallbackFuncT&& cbFunc, Args&&... args)
 {
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	const std::string ifname =
-		manager->getStaIfaceNameByInstanceId(sta_iface_id);
+		manager->getStaIfaceNameByInstanceId(staIfaceId);
 	ALOGD("Supplicant StaIface name: %s instanceId: %d",
-		ifname.c_str(), sta_iface_id);
+		ifname.c_str(), staIfaceId);
 
 	const std::function<
 		ndk::ScopedAStatus(
 			std::shared_ptr<ISupplicantVendorStaIfaceCallback>)
-		> func = std::bind(cb_func, std::placeholders::_1,
+		> func = std::bind(cbFunc, std::placeholders::_1,
 			std::forward<Args>(args)...);
 
 	manager->callWithEachVendorStaIfaceCallback(ifname, func);
@@ -58,13 +41,21 @@ static void SupplicantRpcCallVendorStaIfaceCallback(int32_t sta_iface_id,
 
 static void SupplicantRpcVendorStaIfaceCtrlEvent(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
-	OnCtrlEventIndParam param;
-	if (!SupplicantVendorStaIfaceParseEvent(data, length, sta_iface_id,
-		param, &SupplicantVendorStaIfaceParseOnCtrlEventInd))
+	if (!data || length < SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE) {
+		ALOGE("rpc vendor event: invalid payload length %d", length);
 		return;
+	}
 
-	SupplicantRpcCallVendorStaIfaceCallback(sta_iface_id,
+	OnCtrlEventIndParam param;
+	uint16_t staIfaceId = (uint16_t)data[0] | (((uint16_t)data[1]) << 8);
+	if (!SupplicantVendorStaIfaceParseOnCtrlEventInd(
+		data + SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE,
+		length - SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE, param)) {
+		ALOGE("Vendor sta iface ctrl event payload parse fail");
+		return;
+	}
+
+	SupplicantRpcCallVendorStaIfaceCallback(staIfaceId,
 		&ISupplicantVendorStaIfaceCallback::onCtrlEvent,
 		param.ifaceName, param.eventStr);
 }

@@ -12,106 +12,75 @@
 
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 #include "supplicant_rpc_event.h"
 
 namespace {
 
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 
-static bool SupplicantStaIfaceParseInstanceId(uint8_t *data,
-	size_t length, int32_t& sta_iface_id)
+/**
+ * Event Payload parse functions:
+ * | uint16_t   | uint16_t     | length - 4 |
+ * | staIfaceId | staNetworkId | data       |
+ * data is parsed by proto parser function.
+ */
+template <typename ProtoFuncT, typename... Args>
+static bool SupplicantParseEventPayload(uint8_t* data, size_t length,
+	ProtoFuncT&& protoFunc, uint16_t& staIfaceId, uint16_t& networkId,
+	Args&&... args)
 {
-	if (!data || length < 4) {
-		ALOGE("Event parse: invalid data length %d", length);
+	if (!data || length < SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE) {
+		ALOGE("rpc event: invalid payload length %d", length);
 		return false;
 	}
 
-	sta_iface_id = CONVERT_INT32_FROM_VECTOR(data, length - 4);
+	staIfaceId = (uint16_t)data[0] | (((uint16_t)data[1]) << 8);
+	networkId = ((uint16_t)data[2]) | (((uint16_t)data[3]) << 8);
 
-	return true;
-}
-
-static bool SupplicantStaNetworkParseInstanceId(uint8_t *data,
-	size_t length, int32_t& sta_iface_id, int32_t& network_id)
-{
-	if (!data || length < 8) {
-		ALOGE("Event parse: invalid data length %d", length);
-		return false;
-	}
-
-	sta_iface_id = CONVERT_INT32_FROM_VECTOR(data, length - 8);
-	network_id = CONVERT_INT32_FROM_VECTOR(data, length - 4);
-
-	return true;
-}
-
-template <typename ParamType>
-static bool SupplicantStaIfaceParseEvent(uint8_t *data, size_t length,
-	int32_t& sta_iface_id, ParamType& param,
-	bool (*ParseIndFunc)(const uint8_t*, size_t, ParamType&))
-{
-	if (!SupplicantStaIfaceParseInstanceId(data, length, sta_iface_id))
-		return false;
-
-	if (!ParseIndFunc)
-		return false;
-
-	return ParseIndFunc(data, length - 4, param);
-}
-
-template <typename ParamType>
-static bool SupplicantStaNetworkParseEvent(uint8_t *data, size_t length,
-	int32_t& sta_iface_id, int32_t& network_id, ParamType& param,
-	bool (*ParseIndFunc)(const uint8_t*, size_t, ParamType&))
-{
-	if (!SupplicantStaNetworkParseInstanceId(
-		data, length, sta_iface_id, network_id))
-		return false;
-
-	if (!ParseIndFunc)
-		return false;
-
-	return ParseIndFunc(data, length - 8, param);
+	return (*protoFunc)(data + SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE,
+		length - SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE,
+		std::forward<Args>(args)...);
 }
 
 template <typename CallbackFuncT, typename... Args>
-static void SupplicantRpcCallStaIfaceCallback(int32_t sta_iface_id,
-	CallbackFuncT&& cb_func, Args&&... args)
+static void SupplicantRpcCallStaIfaceCallback(uint16_t staIfaceId,
+	CallbackFuncT&& cbFunc, Args&&... args)
 {
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	const std::string ifname =
-		manager->getStaIfaceNameByInstanceId(sta_iface_id);
+		manager->getStaIfaceNameByInstanceId(staIfaceId);
 	ALOGD("Supplicant StaIface name: %s instanceId: %d",
-		ifname.c_str(), sta_iface_id);
+		ifname.c_str(), staIfaceId);
 
 	const std::function<
 		ndk::ScopedAStatus(
 			std::shared_ptr<ISupplicantStaIfaceCallback>)> func =
-		std::bind(cb_func, std::placeholders::_1,
+		std::bind(cbFunc, std::placeholders::_1,
 			std::forward<Args>(args)...);
 	manager->callWithEachStaIfaceCallback(ifname, func);
 }
 
 template <typename CallbackFuncT, typename... Args>
-static void SupplicantRpcCallStaNetworkCallback(int32_t sta_iface_id,
-	int32_t network_id, CallbackFuncT&& cb_func, Args&&... args)
+static void SupplicantRpcCallStaNetworkCallback(uint16_t staIfaceId,
+	uint16_t networkId, CallbackFuncT&& cbFunc, Args&&... args)
 {
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	const std::string name =
-		manager->getStaNetworkNameByInstanceId(sta_iface_id, network_id);
+		manager->getStaNetworkNameByInstanceId(staIfaceId, networkId);
 	ALOGD("Supplicant StaNetwork name: %s instanceId: %d",
-	      name.c_str(), network_id);
+	      name.c_str(), networkId);
 
         const std::function<
 		ndk::ScopedAStatus(
 			std::shared_ptr<ISupplicantStaNetworkCallback>)> func =
-		std::bind(cb_func, std::placeholders::_1,
+		std::bind(cbFunc, std::placeholders::_1,
 			std::forward<Args>(args)...);
         manager->callWithEachStaNetworkCallback(name, func);
 }
@@ -119,31 +88,38 @@ static void SupplicantRpcCallStaNetworkCallback(int32_t sta_iface_id,
 /* Event Handler Functions */
 static void SupplicantRpcEventInterfaceCreated(uint8_t *data, size_t length)
 {
+	uint16_t staIfaceId, networkId;
 	std::string ifaceName;
-	if(!SupplicantParseOnInterfaceCreatedInd(data, length, ifaceName))
-		return;
 
-	ALOGD("Supplicant RPC event interface %s created", ifaceName.c_str());
+	if (SupplicantParseEventPayload(data, length,
+		&SupplicantParseOnInterfaceCreatedInd,
+		staIfaceId, networkId, ifaceName))
+		ALOGD("Supplicant RPC event interface %s created",
+			ifaceName.c_str());
 }
 
 static void SupplicantRpcEventInterfaceRemoved(uint8_t *data, size_t length)
 {
+	uint16_t staIfaceId, networkId;
 	std::string ifaceName;
-	if(!SupplicantParseOnInterfaceRemovedInd(data, length, ifaceName))
-		return;
-
-	ALOGD("Supplicant RPC event interface %s removed", ifaceName.c_str());
+	if (SupplicantParseEventPayload(data, length,
+		&SupplicantParseOnInterfaceRemovedInd,
+		staIfaceId, networkId, ifaceName))
+		ALOGD("Supplicant RPC event interface %s removed",
+			ifaceName.c_str());
 }
 
-static void SupplicantRpcStaIfaceEventAnqpQueryDone(uint8_t *data, size_t length)
+static void SupplicantRpcStaIfaceEventAnqpQueryDone(uint8_t *data,
+	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnAnqpQueryDoneIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnAnqpQueryDoneInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnAnqpQueryDoneInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onAnqpQueryDone,
 		param.bssid, param.data, param.hs20Data);
 }
@@ -151,39 +127,42 @@ static void SupplicantRpcStaIfaceEventAnqpQueryDone(uint8_t *data, size_t length
 static void SupplicantRpcStaIfaceEventAssociationRejected(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	AssociationRejectionData param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnAssociationRejectedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnAssociationRejectedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onAssociationRejected, param);
 }
 
 static void SupplicantRpcStaIfaceEventAuthenticationTimeout(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	std::vector<uint8_t> param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnAuthenticationTimeoutInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnAuthenticationTimeoutInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onAuthenticationTimeout, param);
 }
 
 static void SupplicantRpcStaIfaceEventAuxiliarySupplicantEvent(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnAuxiliarySupplicantEventIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnAuxiliarySupplicantEventInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnAuxiliarySupplicantEventInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onAuxiliarySupplicantEvent,
 		param.eventCode, param.bssid, param.reasonString);
 }
@@ -191,85 +170,86 @@ static void SupplicantRpcStaIfaceEventAuxiliarySupplicantEvent(uint8_t *data,
 static void SupplicantRpcStaIfaceEventBssTmHandlingDone(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	BssTmData param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnBssTmHandlingDoneInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnBssTmHandlingDoneInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onBssTmHandlingDone, param);
 }
 
-static void SupplicantRpcStaIfaceEventBssidChanged(uint8_t *data,
-	size_t length)
+static void SupplicantRpcStaIfaceEventBssidChanged(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnBssidChangedIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnBssidChangedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnBssidChangedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onBssidChanged,
 		param.reason, param.bssid);
 }
 
-static void SupplicantRpcStaIfaceEventDisconnected(uint8_t *data,
-	size_t length)
+static void SupplicantRpcStaIfaceEventDisconnected(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnDisconnectedIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDisconnectedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDisconnectedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDisconnected,
 		param.bssid, param.locallyGenerated, param.reasonCode);
 }
 
-static void SupplicantRpcStaIfaceEventDppFailure(uint8_t *data,
-	size_t length)
+static void SupplicantRpcStaIfaceEventDppFailure(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnDppFailureIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDppFailureInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDppFailureInd,
+		staIfaceId, networkId, param))
 		return;
 
 	std::vector<char16_t> band_list_vec;
 	for (auto item : param.bandList)
 		band_list_vec.push_back((char16_t)item);
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDppFailure,
 		param.code, param.ssid, param.channelList, band_list_vec);
 }
 
-static void SupplicantRpcStaIfaceEventDppProgress(uint8_t *data,
-	size_t length)
+static void SupplicantRpcStaIfaceEventDppProgress(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	DppProgressCode param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDppProgressInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDppProgressInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDppProgress, param);
 }
 
-static void SupplicantRpcStaIfaceEventDppSuccess(uint8_t *data,
-	size_t length)
+static void SupplicantRpcStaIfaceEventDppSuccess(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	DppEventType param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDppSuccessInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDppSuccessInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDppSuccess, param);
 }
 
@@ -285,26 +265,28 @@ static void SupplicantRpcStaIfaceEventDppSuccessConfigReceived(uint8_t *data,
 static void SupplicantRpcStaIfaceEventDppConfigReceived(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	DppConfigurationData param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDppConfigReceivedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDppConfigReceivedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDppConfigReceived, param);
 }
 
 static void SupplicantRpcStaIfaceEventDppConnectionStatusResultSent(
 	uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	DppStatusErrorCode param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnDppConnectionStatusResultSentInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDppConnectionStatusResultSentInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDppConnectionStatusResultSent,
 		param);
 }
@@ -312,23 +294,26 @@ static void SupplicantRpcStaIfaceEventDppConnectionStatusResultSent(
 static void SupplicantRpcStaIfaceEventDppSuccessConfigSent(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
-	if (!SupplicantStaIfaceParseInstanceId(data, length, sta_iface_id))
+	uint16_t staIfaceId, networkId;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnDppSuccessConfigSentInd,
+		staIfaceId, networkId))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onDppSuccessConfigSent);
 }
 
 static void SupplicantRpcStaIfaceEventEapFailure(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnEapFailureIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnEapFailureInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnEapFailureInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onEapFailure,
 		param.bssid, param.errorCode);
 }
@@ -336,37 +321,42 @@ static void SupplicantRpcStaIfaceEventEapFailure(uint8_t *data, size_t length)
 static void SupplicantRpcStaIfaceEventExtRadioWorkStart(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnExtRadioWorkStartInd))
+	uint16_t staIfaceId, networkId;
+	int32_t param;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnExtRadioWorkStartInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onExtRadioWorkStart, param);
 }
 
 static void SupplicantRpcStaIfaceEventExtRadioWorkTimeout(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnExtRadioWorkTimeoutInd))
+	uint16_t staIfaceId, networkId;
+	int32_t param;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnExtRadioWorkTimeoutInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onExtRadioWorkTimeout, param);
 }
 
 static void SupplicantRpcStaIfaceEventHs20DeauthImminentNotice(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnHs20DeauthImminentNoticeIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnHs20DeauthImminentNoticeInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnHs20DeauthImminentNoticeInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onHs20DeauthImminentNotice,
 		param.bssid, param.reasonCode, param.reAuthDelayInSec,
 		param.url);
@@ -375,13 +365,14 @@ static void SupplicantRpcStaIfaceEventHs20DeauthImminentNotice(uint8_t *data,
 static void SupplicantRpcStaIfaceEventHs20IconQueryDone(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnHs20IconQueryDoneIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnHs20IconQueryDoneInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnHs20IconQueryDoneInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onHs20IconQueryDone,
 		param.bssid, param.fileName, param.data);
 }
@@ -389,13 +380,14 @@ static void SupplicantRpcStaIfaceEventHs20IconQueryDone(uint8_t *data,
 static void SupplicantRpcStaIfaceEventHs20SubscriptionRemediation(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnHs20SubscriptionRemediationIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnHs20SubscriptionRemediationInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnHs20SubscriptionRemediationInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onHs20SubscriptionRemediation,
 		param.bssid, param.osuMethod, param.url);
 }
@@ -403,53 +395,61 @@ static void SupplicantRpcStaIfaceEventHs20SubscriptionRemediation(uint8_t *data,
 static void SupplicantRpcStaIfaceEventHs20TermsAndConditionsAcceptanceRequestedNotification(
 	uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnHs20TermsAndConditionsAcceptanceRequestedNotificationIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnHs20TermsAndConditionsAcceptanceRequestedNotificationInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnHs20TermsAndConditionsAcceptanceRequestedNotificationInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onHs20TermsAndConditionsAcceptanceRequestedNotification,
 		param.bssid, param.url);
 }
 
 static void SupplicantRpcStaIfaceEventNetworkAdded(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id, network_id;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id,
-		network_id, &SupplicantStaIfaceParseOnNetworkAddedInd))
+	uint16_t staIfaceId, networkId;
+	int32_t param;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnNetworkAddedInd,
+		staIfaceId, networkId, param))
 		return;
 
 	ALOGD("Supplicant RPC sta iface id %d added network id %d",
-		sta_iface_id, network_id);
+		staIfaceId, networkId);
 }
 
 static void SupplicantRpcStaIfaceEventNetworkNotFound(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	std::vector<uint8_t> param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnNetworkNotFoundInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnNetworkNotFoundInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onNetworkNotFound, param);
 }
 
-static void SupplicantRpcStaIfaceEventNetworkRemoved(uint8_t *data, size_t length)
+static void SupplicantRpcStaIfaceEventNetworkRemoved(uint8_t *data,
+	size_t length)
 {
-	int32_t sta_iface_id, network_id;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id,
-		network_id, &SupplicantStaIfaceParseOnNetworkRemovedInd))
+	uint16_t staIfaceId, networkId;
+	int32_t param;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnNetworkRemovedInd,
+		staIfaceId, networkId, param))
 		return;
 
 	ALOGD("Supplicant RPC sta iface id %d removed network id %d",
-		sta_iface_id, network_id);
+		staIfaceId, networkId);
 }
 
-static void SupplicantRpcStaIfaceEventPmkCacheAdded(uint8_t *data, size_t length)
+static void SupplicantRpcStaIfaceEventPmkCacheAdded(uint8_t *data,
+	size_t length)
 {
 	/*
 	 * Event onPmkCacheAdded is deprecated from AIDL v2.
@@ -467,13 +467,14 @@ static void SupplicantRpcStaIfaceEventStateChanged(uint8_t *data, size_t length)
 
 static void SupplicantRpcStaIfaceEventWpsFail(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnWpsEventFailIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnWpsEventFailInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnWpsEventFailInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onWpsEventFail,
 		param.bssid, param.configError, param.errorInd);
 }
@@ -481,45 +482,52 @@ static void SupplicantRpcStaIfaceEventWpsFail(uint8_t *data, size_t length)
 static void SupplicantRpcStaIfaceEventWpsPbcOverlap(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
-	if (!SupplicantStaIfaceParseInstanceId(data, length, sta_iface_id))
+	uint16_t staIfaceId, networkId;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnWpsEventPbcOverlapInd,
+		staIfaceId, networkId))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onWpsEventPbcOverlap);
 }
 
 static void SupplicantRpcStaIfaceEventWpsSuccess(uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id;
-	if (!SupplicantStaIfaceParseInstanceId(data, length, sta_iface_id))
+	uint16_t staIfaceId, networkId;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnWpsEventSuccessInd,
+		staIfaceId, networkId))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onWpsEventSuccess);
 }
 
 static void SupplicantRpcStaIfaceEventQosPolicyReset(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
-	if (!SupplicantStaIfaceParseInstanceId(data, length, sta_iface_id))
+	uint16_t staIfaceId, networkId;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnQosPolicyResetInd,
+		staIfaceId, networkId))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onQosPolicyReset);
 }
 
 static void SupplicantRpcStaIfaceEventQosPolicyRequest(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	OnQosPolicyRequestIndStaIfaceParam param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnQosPolicyRequestInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnQosPolicyRequestInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onQosPolicyRequest,
 		param.qosPolicyRequestId, param.qosPolicyData);
 }
@@ -527,64 +535,70 @@ static void SupplicantRpcStaIfaceEventQosPolicyRequest(uint8_t *data,
 static void SupplicantRpcStaIfaceEventMloLinksInfoChanged(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	ISupplicantStaIfaceCallback::MloLinkInfoChangeReason param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnMloLinksInfoChangedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnMloLinksInfoChangedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onMloLinksInfoChanged, param);
 }
 
 static void SupplicantRpcStaIfaceEventBssFrequencyChanged(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnBssFrequencyChangedInd))
+	uint16_t staIfaceId, networkId;
+	int32_t param;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnBssFrequencyChangedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onBssFrequencyChanged, param);
 }
 
 static void SupplicantRpcStaIfaceEventSupplicantStateChanged(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	SupplicantStateChangeData param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnSupplicantStateChangedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnSupplicantStateChangedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onSupplicantStateChanged, param);
 }
 
 static void SupplicantRpcStaIfaceEventQosPolicyResponseForScs(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	std::vector<QosPolicyScsResponseStatus> param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnQosPolicyResponseForScsInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnQosPolicyResponseForScsInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onQosPolicyResponseForScs, param);
 }
 
 static void SupplicantRpcStaIfaceEventPmkSaCacheAdded(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id;
+	uint16_t staIfaceId, networkId;
 	PmkSaCacheData param;
-	if (!SupplicantStaIfaceParseEvent(data, length, sta_iface_id, param,
-		&SupplicantStaIfaceParseOnPmkSaCacheAddedInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaIfaceParseOnPmkSaCacheAddedInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaIfaceCallback(sta_iface_id,
+	SupplicantRpcCallStaIfaceCallback(staIfaceId,
 		&ISupplicantStaIfaceCallback::onPmkSaCacheAdded, param);
 }
 
@@ -592,26 +606,27 @@ static void SupplicantRpcStaIfaceEventPmkSaCacheAdded(uint8_t *data,
 static void SupplicantRpcStaNetworkEventEapIdentityRequest(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, network_id;
-	if (!SupplicantStaNetworkParseInstanceId(data, length, sta_iface_id,
-		network_id))
+	uint16_t staIfaceId, networkId;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaNetworkParseOnNetworkEapIdentityRequestInd,
+		staIfaceId, networkId))
 		return;
 
-	SupplicantRpcCallStaNetworkCallback(sta_iface_id, network_id,
+	SupplicantRpcCallStaNetworkCallback(staIfaceId, networkId,
 		&ISupplicantStaNetworkCallback::onNetworkEapIdentityRequest);
 }
 
 static void SupplicantRpcStaNetworkEventEapSimGsmAuthRequest(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, network_id;
+	uint16_t staIfaceId, networkId;
 	NetworkRequestEapSimGsmAuthParams param;
-	if (!SupplicantStaNetworkParseEvent(data, length,
-		sta_iface_id, network_id, param,
-		&SupplicantStaNetworkParseOnNetworkEapSimGsmAuthRequestInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaNetworkParseOnNetworkEapSimGsmAuthRequestInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaNetworkCallback(sta_iface_id, network_id,
+	SupplicantRpcCallStaNetworkCallback(staIfaceId, networkId,
 		&ISupplicantStaNetworkCallback::onNetworkEapSimGsmAuthRequest,
 		param);
 }
@@ -619,14 +634,14 @@ static void SupplicantRpcStaNetworkEventEapSimGsmAuthRequest(uint8_t *data,
 static void SupplicantRpcStaNetworkEventEapSimUmtsAuthRequest(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, network_id;
+	uint16_t staIfaceId, networkId;
 	NetworkRequestEapSimUmtsAuthParams param;
-	if (!SupplicantStaNetworkParseEvent(data, length,
-		sta_iface_id, network_id, param,
-		&SupplicantStaNetworkParseOnNetworkEapSimUmtsAuthRequestInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaNetworkParseOnNetworkEapSimUmtsAuthRequestInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaNetworkCallback(sta_iface_id, network_id,
+	SupplicantRpcCallStaNetworkCallback(staIfaceId, networkId,
 		&ISupplicantStaNetworkCallback::onNetworkEapSimUmtsAuthRequest,
 		param);
 }
@@ -634,28 +649,28 @@ static void SupplicantRpcStaNetworkEventEapSimUmtsAuthRequest(uint8_t *data,
 static void SupplicantRpcStaNetworkEventTransitionDisable(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, network_id;
+	uint16_t staIfaceId, networkId;
 	TransitionDisableIndication param;
-	if (!SupplicantStaNetworkParseEvent(data, length,
-		sta_iface_id, network_id, param,
-		&SupplicantStaNetworkParseOnTransitionDisableInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaNetworkParseOnTransitionDisableInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaNetworkCallback(sta_iface_id, network_id,
+	SupplicantRpcCallStaNetworkCallback(staIfaceId, networkId,
 		&ISupplicantStaNetworkCallback::onTransitionDisable, param);
 }
 
 static void SupplicantRpcStaNetworkEventServerCertificateAvailable(
 	uint8_t *data, size_t length)
 {
-	int32_t sta_iface_id, network_id;
+	uint16_t staIfaceId, networkId;
 	OnServerCertificateAvailableIndStaNetworkParam param;
-	if (!SupplicantStaNetworkParseEvent(data, length,
-		sta_iface_id, network_id, param,
-		&SupplicantStaNetworkParseOnServerCertificateAvailableInd))
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaNetworkParseOnServerCertificateAvailableInd,
+		staIfaceId, networkId, param))
 		return;
 
-	SupplicantRpcCallStaNetworkCallback(sta_iface_id, network_id,
+	SupplicantRpcCallStaNetworkCallback(staIfaceId, networkId,
 		&ISupplicantStaNetworkCallback::onServerCertificateAvailable,
 		param.depth, param.subject, param.certHash, param.certBlob);
 }
@@ -663,12 +678,13 @@ static void SupplicantRpcStaNetworkEventServerCertificateAvailable(
 static void SupplicantRpcStaNetworkEventPermanentIdReqDenied(uint8_t *data,
 	size_t length)
 {
-	int32_t sta_iface_id, network_id;
-	if (!SupplicantStaNetworkParseInstanceId(data, length,
-		sta_iface_id, network_id))
+	uint16_t staIfaceId, networkId;
+	if (!SupplicantParseEventPayload(data, length,
+		&SupplicantStaNetworkParseOnPermanentIdReqDeniedInd,
+		staIfaceId, networkId))
 		return;
 
-	SupplicantRpcCallStaNetworkCallback(sta_iface_id, network_id,
+	SupplicantRpcCallStaNetworkCallback(staIfaceId, networkId,
 		&ISupplicantStaNetworkCallback::onPermanentIdReqDenied);
 }
 

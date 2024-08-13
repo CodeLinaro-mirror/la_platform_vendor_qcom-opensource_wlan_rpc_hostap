@@ -45,6 +45,7 @@
 #endif
 #include "supplicant_rpc.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 
 namespace {
 // Pre-populated interface params for interfaces controlled by wpa_supplicant.
@@ -309,53 +310,57 @@ ndk::ScopedAStatus SupplicantRpc::setConcurrencyPriority(
 ndk::ScopedAStatus SupplicantRpc::getDebugLevel(DebugLevel* _aidl_return)
 {
 	GetDebugLevelCfmParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_GET_DEBUG_LEVEL_REQ, std::vector<uint8_t>(), param,
-		&SupplicantParseGetDebugLevelCfm);
-	if (status.isOk())
-		*_aidl_return = static_cast<DebugLevel>(param.result);
-	else
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_GET_DEBUG_LEVEL_REQ);
+	if (!response || !SupplicantParseGetDebugLevelCfm(response->getData(),
+		response->getLength(), param)) {
 		ALOGE("RPC: get debug level fail.");
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED);
+	}
 
-	return status;
+	*_aidl_return = static_cast<DebugLevel>(param.result);
+	return SupplicantParam2NdkStatus(param.status);
 }
 
 ndk::ScopedAStatus SupplicantRpc::isDebugShowTimestampEnabled(bool* _aidl_return)
 {
 	IsDebugShowTimestampEnabledCfmParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_IS_DEBUG_SHOW_TIMESTAMP_ENABLED_REQ,
-		std::vector<uint8_t>(), param,
-		&SupplicantParseIsDebugShowTimestampEnabledCfm);
-	if (status.isOk())
-		*_aidl_return = param.result ? true : false;
-	else
+        auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_IS_DEBUG_SHOW_TIMESTAMP_ENABLED_REQ);
+        if (!response || !SupplicantParseIsDebugShowTimestampEnabledCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get is debug show timestamp enabled fail");
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED);
+	}
 
-	return status;
+	*_aidl_return = param.result ? true : false;
+	return SupplicantParam2NdkStatus(param.status);
 }
 
 ndk::ScopedAStatus SupplicantRpc::isDebugShowKeysEnabled(bool* _aidl_return)
 {
 	IsDebugShowKeysEnabledCfmParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_IS_DEBUG_SHOW_KEYS_ENABLED_REQ,
-		std::vector<uint8_t>(), param,
-		&SupplicantParseIsDebugShowKeysEnabledCfm);
-	if (status.isOk())
-		*_aidl_return = param.result ? true : false;
-	else
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_IS_DEBUG_SHOW_KEYS_ENABLED_REQ);
+	if (!response || !SupplicantParseIsDebugShowKeysEnabledCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get is debug show keys enabled fail");
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED);
+	}
 
-	return status;
+	*_aidl_return = param.result ? true : false;
+	return SupplicantParam2NdkStatus(param.status);
 }
 
 ndk::ScopedAStatus SupplicantRpc::terminate()
 {
 	ALOGI("Terminating...");
 
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_TERMINATE_REQ, std::vector<uint8_t>());
+	auto status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_TERMINATE_REQ);
 	if (status.isOk())
 		ALOGI("RPC: Terminated");
 	else
@@ -386,13 +391,18 @@ SupplicantRpc::addP2pInterfaceInternal(const std::string& name)
 	}
 
 	AddP2pInterfaceCfmParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_ADD_P2P_INTERFACE_REQ, payload,
-		param, &SupplicantParseAddP2pInterfaceCfm);
-	if (status.isOk()) {
-		AidlRpcManager *manager = AidlRpcManager::getInstance();
-		if (manager)
-			manager->registerInterface(IfaceType::P2P, name, 0);
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_ADD_P2P_INTERFACE_REQ, payload);
+	if (!response || !SupplicantParseAddP2pInterfaceCfm(response->getData(),
+		response->getLength(), param)) {
+		ALOGE("RPC: add p2p interface fail");
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED);
+	}
+
+	AidlRpcManager *manager = AidlRpcManager::getInstance();
+	if (manager)
+		manager->registerInterface(IfaceType::P2P, name, 0);
 	} else
 		ALOGE("RPC: add p2p interface fail");
 
@@ -443,16 +453,30 @@ SupplicantRpc::addStaInterfaceInternal(const std::string& name)
 	}
 
 	AddStaInterfaceCfmParam param;
-	status = SupplicantSendMessageAndRecvReplyResult(
-			SUPPLICANT_ADD_STA_INTERFACE_REQ, payload,
-			param, &SupplicantParseAddStaInterfaceCfm);
-	if (status.isOk()) {
-		AidlRpcManager *manager = AidlRpcManager::getInstance();
-		if (manager)
-			manager->registerInterface(
-				IfaceType::STA, name, param.result);
-	} else
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_ADD_STA_INTERFACE_REQ, payload);
+	if (!response || !SupplicantParseAddStaInterfaceCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: add Sta iface fail");
+		return {nullptr,
+			SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
+	}
+
+	if (param.result & 0xffff0000) {
+		ALOGE("RPC: invalid Sta iface id 0x%x", param.result);
+		return {nullptr,
+			SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
+	}
+
+	ALOGI("RPC: Add Sta interface %s with instanceId 0x%x",
+		name.c_str(), param.result);
+
+	AidlRpcManager *manager = AidlRpcManager::getInstance();
+	if (manager)
+		manager->registerInterface(
+			IfaceType::STA, name, param.result);
 
 	// AidlManager when |wpa_supplicant_add_iface| is called.
 	return getStaInterfaceInternal(name);
@@ -466,7 +490,7 @@ ndk::ScopedAStatus SupplicantRpc::removeInterfaceInternal(
 		return SupplicantCreateStatus(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_REMOVE_INTERFACE_REQ, payload);
 	if (!status.isOk()) {
 		ALOGE("RPC: fail to remove interface name %s",
@@ -506,15 +530,17 @@ std::pair<std::vector<IfaceInfo>, ndk::ScopedAStatus>
 SupplicantRpc::listInterfacesInternal()
 {
 	ListInterfacesCfmParam param;
-        ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_LIST_INTERFACES_REQ, std::vector<uint8_t>(),
-		param, &SupplicantParseListInterfacesCfm);
-        if (!status.isOk()) {
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_LIST_INTERFACES_REQ);
+	if (!response || !SupplicantParseListInterfacesCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: List interface fail");
-		return {std::vector<IfaceInfo>(), std::move(status)};
+		return {std::vector<IfaceInfo>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNSUPPORTED)};
 	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result),
+		SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus SupplicantRpc::registerCallbackInternal(
@@ -559,7 +585,7 @@ ndk::ScopedAStatus SupplicantRpc::setConcurrencyPriorityInternal(IfaceType type)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_SET_CONCURRENCY_PRIORITY_REQ, payload);
 	if (!status.isOk())
 		ALOGE("RPC: set concurrency priority fail");

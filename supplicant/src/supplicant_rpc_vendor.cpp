@@ -42,6 +42,7 @@
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 #include "supplicant_vendor_rpc.h"
 #ifdef CONFIG_RPC_P2P
 #include "p2p_iface.h"
@@ -89,16 +90,17 @@ std::pair<std::vector<IVendorIfaceInfo>, ndk::ScopedAStatus>
 SupplicantVendorRpc::listVendorInterfacesInternal()
 {
 	ListVendorInterfacesCfmParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_VENDOR_LIST_VENDOR_INTERFACES_REQ,
-		std::vector<uint8_t>(), param,
-		&SupplicantVendorParseListVendorInterfacesCfm);
-	if (!status.isOk()) {
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_VENDOR_LIST_VENDOR_INTERFACES_REQ);
+	if (!response || !SupplicantVendorParseListVendorInterfacesCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("Vendor Rpc: list vendor ifaces fail.");
-		return {std::vector<IVendorIfaceInfo>(), std::move(status)};
+		return {std::vector<IVendorIfaceInfo>(),
+			SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
 	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::shared_ptr<ISupplicantVendorStaIface>, ndk::ScopedAStatus>

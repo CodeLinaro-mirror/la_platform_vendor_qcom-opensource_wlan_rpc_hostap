@@ -13,6 +13,7 @@
 #include "supplicant_rpc_certificate.h"
 #endif
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 #include "supplicant_rpc_event.h"
 #ifdef CONFIG_RPC_VENDOR_AIDL
 #include "supplicant_rpc_vendor_event.h"
@@ -32,10 +33,9 @@ using qti::hal::rpc::SomeipClient;
 using qti::hal::rpc::SomeipContext;
 using qti::hal::rpc::SomeipMessage;
 
-static uint16_t SUPPLICANT_INSTANCE_ID = 0x3330;
-static uint16_t SUPPLICANT_EVNTGROUP_ID = 0xCCC0;
-static const std::string SUPPLICANT_SOMEIP_CLIENT_NAME =
-	"supplicant_someip_client";
+#define SUPPLICANT_INSTANCE_ID		0x3330
+#define SUPPLICANT_EVNTGROUP_ID		0xCCC0
+#define SUPPLICANT_SOMEIP_CLIENT_NAME	"supplicant_someip_client"
 
 static std::shared_ptr<SomeipClient> client;
 static std::vector<uint16_t> events;
@@ -84,10 +84,11 @@ static void SupplicantRpcEventHandler(std::shared_ptr<SomeipMessage> event)
 
 static void SupplicantRpcMessageHandler(std::shared_ptr<SomeipMessage> message)
 {
-	if (!message || !message->isEvent())
+	if (!message)
 		return;
 
-	SupplicantRpcEventHandler(message);
+	if (message->isEvent())
+		SupplicantRpcEventHandler(message);
 }
 
 static void SupplicantRpcAvailabilityHandler(uint16_t service_id,
@@ -109,6 +110,31 @@ static void SupplicantRpcAvailabilityHandler(uint16_t service_id,
 		ALOGE("wpa_supplicant rpc connection lost.");
 		AidlRpcManager::destroyInstance();
 	}
+}
+
+static std::shared_ptr<SomeipMessage> SupplicantCreateRequest(
+	uint16_t method_id, uint16_t staIfaceId, uint16_t networkId,
+	const std::vector<uint8_t>& data)
+{
+	if (!client)
+		return nullptr;
+
+	auto request = std::make_shared<SomeipMessage>(
+		SomeipMessage::createRequest(WIFI_SUPPLICANT_SERVICE_ID,
+			SUPPLICANT_INSTANCE_ID, method_id,
+			std::vector<uint8_t>(), true));
+	if (request) {
+		auto payload = request->createPayload(
+			SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE + data.size());
+		payload.push_back((uint8_t)(staIfaceId & 0xff));
+		payload.push_back((uint8_t)((staIfaceId >> 8) & 0xff));
+		payload.push_back((uint8_t)(networkId & 0xff));
+		payload.push_back((uint8_t)((networkId >> 8) & 0xff));
+		payload.insert(payload.end(), data.begin(), data.end());
+		request->setPayload(payload);
+	}
+
+	return request;
 }
 
 bool SupplicantSomeipClientInit()
@@ -164,31 +190,36 @@ void SupplicantRegisterEventHandler(uint16_t id, EventDataHandler handler)
 	event_handler_map[id] = handler;
 }
 
-void SupplicantSendRequest(uint16_t method_id,
-        const std::vector<uint8_t>& payload)
+void SupplicantSendRequest(uint16_t methodId,
+	const std::vector<uint8_t>& data, uint16_t staIfaceId,
+	uint16_t networkId)
 {
 	if (!client)
 		return;
 
-	client->sendRequest(method_id, payload);
+	auto request = SupplicantCreateRequest(methodId, staIfaceId,
+		networkId, data);
+	client->sendMessage(request);
 }
 
 std::shared_ptr<SomeipMessage> SupplicantSendRequestAndRecvReply(
-	uint16_t method_id, const std::vector<uint8_t>& payload)
+	uint16_t methodId, const std::vector<uint8_t>& data,
+	uint16_t staIfaceId, uint16_t networkId)
 {
 	if (!client)
 		return nullptr;
 
-	auto request = std::make_shared<SomeipMessage>(
-		SomeipMessage::createRequest(WIFI_SUPPLICANT_SERVICE_ID,
-			SUPPLICANT_INSTANCE_ID, method_id, payload, true));
+	auto request = SupplicantCreateRequest(methodId, staIfaceId,
+		networkId, data);
 	return client->sendRequestAndWaitForReply(request);
 }
 
-ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(uint16_t method_id,
-	const std::vector<uint8_t>& payload)
+ndk::ScopedAStatus SupplicantSendRequestAndRecvReplyStatus(
+	uint16_t method_id, const std::vector<uint8_t>& data,
+	uint16_t staIfaceId, uint16_t networkId)
 {
-	auto response = SupplicantSendRequestAndRecvReply(method_id, payload);
+	auto response = SupplicantSendRequestAndRecvReply(method_id,
+		data, staIfaceId, networkId);
 	if (!response) {
 		ALOGE("No response message received for 0x%x", method_id);
 		return SupplicantCreateStatus(
@@ -203,5 +234,5 @@ ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(uint16_t method_id,
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	return SupplicantCreateStatus(param.status, param.info.c_str());
+	return SupplicantParam2NdkStatus(param);
 }

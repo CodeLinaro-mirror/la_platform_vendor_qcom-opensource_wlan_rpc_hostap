@@ -10,6 +10,7 @@
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_certificate.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_event.h"
 
 namespace {
 
@@ -17,12 +18,17 @@ using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 
 static void SupplicantRpcHanleGetCertificate(uint8_t* data, size_t length)
 {
+	if (!data || length < SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE)
+		return;
+
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	std::string alias;
-	if (!NonStandardCertParseGetBlobReq(data, length, alias))
+	if (!NonStandardCertParseGetBlobReq(
+		data + SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE,
+		length - SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE, alias))
 		return;
 
 	if (auto cert = manager->getCertificate(alias.c_str())) {
@@ -36,12 +42,17 @@ static void SupplicantRpcHanleGetCertificate(uint8_t* data, size_t length)
 
 static void SupplicantRpcHanleListAliases(uint8_t* data, size_t length)
 {
+	if (!data || length < SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE)
+		return;
+
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	std::string prefix;
-	if (!NonStandardCertParseListAliasesReq(data, length, prefix))
+	if (!NonStandardCertParseListAliasesReq(
+		data + SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE,
+		length - SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE, prefix))
 		return;
 
 	if (auto results = manager->listAliases(prefix.c_str())) {

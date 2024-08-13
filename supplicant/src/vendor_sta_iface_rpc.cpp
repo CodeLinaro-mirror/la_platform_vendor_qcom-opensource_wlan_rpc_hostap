@@ -39,6 +39,7 @@
 
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 #include "vendor_sta_iface_rpc.h"
 
 namespace aidl {
@@ -98,18 +99,20 @@ VendorStaIfaceRpc::doDriverCmdInternal(const std::string& cmd)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID)};
         }
 
-        ADD_INT32_TO_VECTOR(instance_id_, payload);
-
 	ALOGD("doDriverCmd[%s] - '%s'\n", ifname_.c_str(), cmd.c_str());
 
 	DoDriverCmdCfmParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_VENDOR_STA_IFACE_DO_DRIVER_CMD_REQ, payload, param,
-		&SupplicantVendorStaIfaceParseDoDriverCmdCfm);
-        if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_VENDOR_STA_IFACE_DO_DRIVER_CMD_REQ, payload,
+		instance_id_);
+	if (!response || !SupplicantVendorStaIfaceParseDoDriverCmdCfm(
+		response->getData(), response->getLength(), param)) {
                 ALOGE("Vendor Rpc: do driver cmd fail.");
+		return {std::string(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNKNOWN)};
+	}
 
-        return {param.result, std::move(status)};
+        return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 }  // namespace supplicant
