@@ -113,7 +113,8 @@ static void HostapdRpcAvailabilityHandler(uint16_t service_id,
 		HostapdSomeipClientStop();
 		HostapdSomeipClientDeinit();
 
-		raise(SIGTERM);
+		if (hostapd_aidl_service)
+			hostapd_aidl_service->terminate();
 	}
 }
 

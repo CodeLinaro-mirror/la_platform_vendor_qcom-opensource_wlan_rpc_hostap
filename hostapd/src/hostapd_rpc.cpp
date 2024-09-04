@@ -143,14 +143,13 @@ void HostapdRpc::callWithEachCallback(
 	const std::string& iface_name)
 {
 	std::vector<uint8_t> payload;
-	if (!HostapdSerializeRemoveAccessPointReq(iface_name, payload)) {
-		ALOGE("Serialize remove access pointer request fail");
-		return HostapdCreateStatus(
-			HostapdStatusCode::FAILURE_ARGS_INVALID);
+	if (HostapdSerializeRemoveAccessPointReq(iface_name, payload)) {
+		if (!HostapdSendMessageAndRecvReplyStatus(
+			HOSTAPD_REMOVE_ACCESS_POINT_REQ, payload).isOk())
+			ALOGE("RPC remove ap fail");
 	}
 
-	return HostapdSendMessageAndRecvReplyStatus(
-		HOSTAPD_REMOVE_ACCESS_POINT_REQ, payload);
+	return ndk::ScopedAStatus::ok();
 }
 
 ::ndk::ScopedAStatus HostapdRpc::registerCallbackInternal(
