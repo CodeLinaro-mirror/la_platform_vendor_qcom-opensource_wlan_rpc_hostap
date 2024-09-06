@@ -29,7 +29,7 @@
 
 LOCAL_DIR_PATH:= $(call my-dir)
 
-CONFIG_RPC_VENDOR_AIDL := n
+CONFIG_RPC_VENDOR_AIDL := y
 
 L_CPPFLAGS = -Wall -Werror
 L_CPPFLAGS += -Wno-unused-function
