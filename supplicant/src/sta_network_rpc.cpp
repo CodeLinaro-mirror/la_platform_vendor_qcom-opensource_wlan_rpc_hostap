@@ -41,6 +41,7 @@
 #include "sta_iface_rpc.h"
 #include "sta_network_rpc.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 
 namespace {
 using aidl::android::hardware::wifi::supplicant::AuthAlgMask;
@@ -117,9 +118,6 @@ std::string dummyWapiCertSuite;
 std::vector<uint8_t> dummyWapiPsk;
 #endif /* CONFIG_RPC_WAPI_INTERFACE */
 
-#define STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id, netwotk_id, payload) \
-	ADD_INT32_TO_VECTOR((sta_iface_id), (payload)); \
-	ADD_INT32_TO_VECTOR((netwotk_id), (payload));
 }  // namespace
 
 namespace aidl {
@@ -908,9 +906,9 @@ ndk::ScopedAStatus StaNetworkRpc::setSsidInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_SSID_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_SSID_REQ, payload, sta_iface_id_,
+		network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set ssid fail");
 
@@ -931,9 +929,9 @@ ndk::ScopedAStatus StaNetworkRpc::setBssidInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_BSSID_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_BSSID_REQ, payload, sta_iface_id_,
+		network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set bssid fail");
 
@@ -956,9 +954,9 @@ ndk::ScopedAStatus StaNetworkRpc::setDppKeysInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_DPP_KEYS_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_DPP_KEYS_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set DPP Keys fail");
 
@@ -978,9 +976,9 @@ ndk::ScopedAStatus StaNetworkRpc::setScanSsidInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_SCAN_SSID_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_SCAN_SSID_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set scan ssid fail");
 
@@ -1000,9 +998,9 @@ ndk::ScopedAStatus StaNetworkRpc::setAuthAlgInternal(AuthAlgMask mask)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_AUTH_ALG_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_AUTH_ALG_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set auth alg fail");
 
@@ -1018,9 +1016,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEdmgInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EDMG_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EDMG_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set edmg fail");
 
@@ -1038,9 +1036,9 @@ ndk::ScopedAStatus StaNetworkRpc::setPskPassphraseInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_PSK_PASSPHRASE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_PSK_PASSPHRASE_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set psk passphrase fail");
 
@@ -1057,9 +1055,9 @@ ndk::ScopedAStatus StaNetworkRpc::setPskInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_PSK_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_PSK_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set psk fail");
 
@@ -1089,9 +1087,9 @@ ndk::ScopedAStatus StaNetworkRpc::setWepKeyInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_WEP_KEY_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_WEP_KEY_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set psk fail");
 
@@ -1112,9 +1110,9 @@ ndk::ScopedAStatus StaNetworkRpc::setWepTxKeyIdxInternal(uint32_t key_idx)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_WEP_TX_KEY_IDX_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_WEP_TX_KEY_IDX_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set wep tx key idx fail");
 
@@ -1130,9 +1128,9 @@ ndk::ScopedAStatus StaNetworkRpc::setRequirePmfInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_REQUIRE_PMF_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_REQUIRE_PMF_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set require pmf fail");
 
@@ -1155,9 +1153,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapMethodInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_METHOD_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_METHOD_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap method fail");
 
@@ -1181,9 +1179,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapPhase2MethodInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_PHASE2_METHOD_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_PHASE2_METHOD_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap phase2 method fail");
 
@@ -1201,9 +1199,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapIdentityInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_IDENTITY_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_IDENTITY_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap identity fail");
 
@@ -1221,10 +1219,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapEncryptedImsiIdentityInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SET_EAP_ENCRYPTED_IMSI_IDENTITY_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap encrypted imsi identity fail");
 
@@ -1242,10 +1239,9 @@ ndk::ScopedAStatus StaNetworkRpc::setStrictConservativePeerModeInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SET_STRICT_CONSERVATIVE_PEER_MODE_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set strict conservative peer mode fail");
 
@@ -1263,9 +1259,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapAnonymousIdentityInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_ANONYMOUS_IDENTITY_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_ANONYMOUS_IDENTITY_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap anonymous identity fail");
 
@@ -1283,9 +1279,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapPasswordInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_PASSWORD_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_PASSWORD_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap password fail");
 
@@ -1301,9 +1297,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapCACertInternal(const std::string &path)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_C_A_CERT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_C_A_CERT_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap CA cert fail");
 
@@ -1319,9 +1315,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapCAPathInternal(const std::string &path)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_C_A_PATH_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_C_A_PATH_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap CA path fail");
 
@@ -1338,9 +1334,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapClientCertInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_CLIENT_CERT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_CLIENT_CERT_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap client cert fail");
 
@@ -1357,9 +1353,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapPrivateKeyIdInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_PRIVATE_KEY_ID_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_PRIVATE_KEY_ID_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap private key id fail");
 
@@ -1377,9 +1373,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapSubjectMatchInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_SUBJECT_MATCH_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_SUBJECT_MATCH_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap subject match fail");
 
@@ -1397,9 +1393,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapAltSubjectMatchInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_ALT_SUBJECT_MATCH_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_ALT_SUBJECT_MATCH_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap alt ubject match fail");
 
@@ -1415,9 +1411,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapEngineInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_ENGINE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_ENGINE_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap engine fail");
 
@@ -1433,9 +1429,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapEngineIDInternal(const std::string &id)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_ENGINE_I_D_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_ENGINE_I_D_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap engine ID fail");
 
@@ -1453,9 +1449,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapDomainSuffixMatchInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_DOMAIN_SUFFIX_MATCH_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_DOMAIN_SUFFIX_MATCH_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap domain suffix match fail");
 
@@ -1472,9 +1468,9 @@ ndk::ScopedAStatus StaNetworkRpc::setProactiveKeyCachingInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_PROACTIVE_KEY_CACHING_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_PROACTIVE_KEY_CACHING_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set proactive key caching fail");
 
@@ -1490,9 +1486,9 @@ ndk::ScopedAStatus StaNetworkRpc::setIdStrInternal(const std::string &id_str)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_ID_STR_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_ID_STR_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set id str fail");
 
@@ -1508,9 +1504,9 @@ ndk::ScopedAStatus StaNetworkRpc::setUpdateIdentifierInternal(uint32_t id)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_UPDATE_IDENTIFIER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_UPDATE_IDENTIFIER_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set update identifier fail");
 
@@ -1545,441 +1541,469 @@ ndk::ScopedAStatus StaNetworkRpc::setWapiPskInternal(
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getSsidInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetSsidCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_SSID_REQ, payload,
-		param, &SupplicantStaNetworkParseGetSsidCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_SSID_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetSsidCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get ssid fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getBssidInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetBssidCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_BSSID_REQ, payload,
-		param, &SupplicantStaNetworkParseGetBssidCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_BSSID_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetBssidCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get BSSID fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<bool, ndk::ScopedAStatus> StaNetworkRpc::getScanSsidInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetScanSsidCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_SCAN_SSID_REQ, payload,
-		param, &SupplicantStaNetworkParseGetScanSsidCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_SCAN_SSID_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetScanSsidCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get scan ssid fail");
+		return {false, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<AuthAlgMask, ndk::ScopedAStatus>
 StaNetworkRpc::getAuthAlgInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetAuthAlgCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_AUTH_ALG_REQ, payload,
-		param, &SupplicantStaNetworkParseGetAuthAlgCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_AUTH_ALG_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetAuthAlgCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get auth alg fail");
+		return {AuthAlgMask::OPEN, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getPskPassphraseInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetPskPassphraseCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_PSK_PASSPHRASE_REQ, payload,
-		param, &SupplicantStaNetworkParseGetPskPassphraseCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_PSK_PASSPHRASE_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetPskPassphraseCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get psk passphrase fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getPskInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetPskCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_PSK_REQ, payload,
-		param, &SupplicantStaNetworkParseGetPskCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_PSK_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetPskCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get psk fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getSaePasswordInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetSaePasswordCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_SAE_PASSWORD_REQ, payload,
-		param, &SupplicantStaNetworkParseGetSaePasswordCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_SAE_PASSWORD_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetSaePasswordCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get sae password fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getSaePasswordIdInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetSaePasswordIdCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_SAE_PASSWORD_ID_REQ, payload,
-		param, &SupplicantStaNetworkParseGetSaePasswordIdCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_SAE_PASSWORD_ID_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetSaePasswordIdCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get sae password id fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getWepKeyInternal(uint32_t key_idx)
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetWepKeyCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_WEP_KEY_REQ, payload,
-		param, &SupplicantStaNetworkParseGetWepKeyCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_WEP_KEY_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetWepKeyCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get wep key fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<uint32_t, ndk::ScopedAStatus> StaNetworkRpc::getWepTxKeyIdxInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetWepTxKeyIdxCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_WEP_TX_KEY_IDX_REQ, payload,
-		param, &SupplicantStaNetworkParseGetWepTxKeyIdxCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_WEP_TX_KEY_IDX_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetWepTxKeyIdxCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get wep tx key idx fail");
+		return {UINT32_MAX, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<bool, ndk::ScopedAStatus> StaNetworkRpc::getRequirePmfInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetRequirePmfCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_REQUIRE_PMF_REQ, payload,
-		param, &SupplicantStaNetworkParseGetRequirePmfCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_REQUIRE_PMF_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetRequirePmfCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get require pmf fail");
+		return {false, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<EapMethod, ndk::ScopedAStatus> StaNetworkRpc::getEapMethodInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapMethodCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_METHOD_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapMethodCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_METHOD_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapMethodCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap method fail");
+		return {EapMethod::PEAP, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<EapPhase2Method, ndk::ScopedAStatus>
 StaNetworkRpc::getEapPhase2MethodInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapPhase2MethodCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_PHASE2_METHOD_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapPhase2MethodCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_PHASE2_METHOD_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapPhase2MethodCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap phase2 method fail");
+		return {EapPhase2Method::NONE, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getEapIdentityInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapIdentityCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_IDENTITY_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapIdentityCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_IDENTITY_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapIdentityCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap identity fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getEapAnonymousIdentityInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapAnonymousIdentityCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_ANONYMOUS_IDENTITY_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapAnonymousIdentityCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_ANONYMOUS_IDENTITY_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapAnonymousIdentityCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap anonymous identity fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getEapPasswordInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapPasswordCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_PASSWORD_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapPasswordCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_PASSWORD_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapPasswordCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap password fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus> StaNetworkRpc::getEapCACertInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapCACertCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_C_A_CERT_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapCACertCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_C_A_CERT_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapCACertCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap CA Cert fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus> StaNetworkRpc::getEapCAPathInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapCAPathCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_C_A_PATH_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapCAPathCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_C_A_PATH_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapCAPathCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap CA path fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getEapClientCertInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapClientCertCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_CLIENT_CERT_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapClientCertCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_CLIENT_CERT_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapClientCertCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap client cert fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getEapPrivateKeyIdInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapPrivateKeyIdCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_PRIVATE_KEY_ID_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapPrivateKeyIdCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_PRIVATE_KEY_ID_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapPrivateKeyIdCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap private key id fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getEapSubjectMatchInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapSubjectMatchCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_SUBJECT_MATCH_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapSubjectMatchCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_SUBJECT_MATCH_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapSubjectMatchCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap subject match fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getEapAltSubjectMatchInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapAltSubjectMatchCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_ALT_SUBJECT_MATCH_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapAltSubjectMatchCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_ALT_SUBJECT_MATCH_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapAltSubjectMatchCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap alt subject match fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<bool, ndk::ScopedAStatus> StaNetworkRpc::getEapEngineInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapEngineCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_ENGINE_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapEngineCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_ENGINE_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapEngineCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap engine fail");
+		return {false, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getEapEngineIdInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapEngineIdCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_ENGINE_ID_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapEngineIdCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_ENGINE_ID_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapEngineIdCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap engine id fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
 StaNetworkRpc::getEapDomainSuffixMatchInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEapDomainSuffixMatchCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EAP_DOMAIN_SUFFIX_MATCH_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEapDomainSuffixMatchCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EAP_DOMAIN_SUFFIX_MATCH_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEapDomainSuffixMatchCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get eap domain suffix match fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus> StaNetworkRpc::getIdStrInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetIdStrCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_ID_STR_REQ, payload,
-		param, &SupplicantStaNetworkParseGetIdStrCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_ID_STR_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetIdStrCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get id str fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<bool, ndk::ScopedAStatus> StaNetworkRpc::getEdmgInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetEdmgCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_EDMG_REQ, payload,
-		param, &SupplicantStaNetworkParseGetEdmgCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_EDMG_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetEdmgCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get edmg fail");
+		return {false, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaNetworkRpc::getWpsNfcConfigurationTokenInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-
 	GetWpsNfcConfigurationTokenCfmStaNetworkParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_NETWORK_GET_WPS_NFC_CONFIGURATION_TOKEN_REQ,
-		payload, param,
-		&SupplicantStaNetworkParseGetWpsNfcConfigurationTokenCfm);
-	if (!status.isOk())
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response ||
+		!SupplicantStaNetworkParseGetWpsNfcConfigurationTokenCfm(
+			response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get WPS NFC configuration token fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::string, ndk::ScopedAStatus>
@@ -2015,9 +2039,9 @@ ndk::ScopedAStatus StaNetworkRpc::enableInternal(bool no_connect)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_ENABLE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_ENABLE_REQ, payload, sta_iface_id_,
+		network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: enable fail");
 
@@ -2026,10 +2050,9 @@ ndk::ScopedAStatus StaNetworkRpc::enableInternal(bool no_connect)
 
 ndk::ScopedAStatus StaNetworkRpc::disableInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_DISABLE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_DISABLE_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: disable fail");
 
@@ -2038,10 +2061,9 @@ ndk::ScopedAStatus StaNetworkRpc::disableInternal()
 
 ndk::ScopedAStatus StaNetworkRpc::selectInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SELECT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SELECT_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: select fail");
 
@@ -2059,10 +2081,9 @@ ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimGsmAuthResponseInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SEND_NETWORK_EAP_SIM_GSM_AUTH_RESPONSE_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send network eap sim gsm auth response fail");
 
@@ -2071,11 +2092,9 @@ ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimGsmAuthResponseInternal(
 
 ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimGsmAuthFailureInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SEND_NETWORK_EAP_SIM_GSM_AUTH_FAILURE_REQ,
-		payload);
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send network eap sim gsm auth failure fail");
 
@@ -2093,10 +2112,9 @@ ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimUmtsAuthResponseInternal(
 			 SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SEND_NETWORK_EAP_SIM_UMTS_AUTH_RESPONSE_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send network eap sim umts auth response fail");
 
@@ -2114,10 +2132,9 @@ ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimUmtsAutsResponseInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SEND_NETWORK_EAP_SIM_UMTS_AUTS_RESPONSE_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send network eap sim umts auts resp fail");
 
@@ -2126,11 +2143,9 @@ ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimUmtsAutsResponseInternal(
 
 ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapSimUmtsAuthFailureInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SEND_NETWORK_EAP_SIM_UMTS_AUTH_FAILURE_REQ,
-		payload);
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send network eap sim umts auth failure fail");
 
@@ -2149,10 +2164,9 @@ ndk::ScopedAStatus StaNetworkRpc::sendNetworkEapIdentityResponseInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SEND_NETWORK_EAP_IDENTITY_RESPONSE_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send network eap identity response fail");
 
@@ -2170,10 +2184,9 @@ ndk::ScopedAStatus StaNetworkRpc::enableTlsSuiteBEapPhase1ParamInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_ENABLE_TLS_SUITE_B_EAP_PHASE1_PARAM_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: enable tls suiteB eap phase1 param fail");
 
@@ -2182,11 +2195,9 @@ ndk::ScopedAStatus StaNetworkRpc::enableTlsSuiteBEapPhase1ParamInternal(
 
 ndk::ScopedAStatus StaNetworkRpc::enableSuiteBEapOpenSslCiphersInternal()
 {
-	std::vector<uint8_t> payload;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_ENABLE_SUITE_B_EAP_OPEN_SSL_CIPHERS_REQ,
-		payload);
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: enable suiteB eap openssl ciphers fail");
 
@@ -2208,9 +2219,9 @@ ndk::ScopedAStatus StaNetworkRpc::setSaePasswordInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_SAE_PASSWORD_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_SAE_PASSWORD_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set sae password fail");
 
@@ -2232,9 +2243,9 @@ ndk::ScopedAStatus StaNetworkRpc::setSaePasswordIdInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_SAE_PASSWORD_ID_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_SAE_PASSWORD_ID_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set sae password id fail");
 
@@ -2257,9 +2268,9 @@ ndk::ScopedAStatus StaNetworkRpc::setGroupMgmtCipherInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_GROUP_MGMT_CIPHER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_GROUP_MGMT_CIPHER_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set group mgmt cipher fail");
 
@@ -2269,16 +2280,18 @@ ndk::ScopedAStatus StaNetworkRpc::setGroupMgmtCipherInternal(
 std::pair<GroupMgmtCipherMask, ndk::ScopedAStatus>
 StaNetworkRpc::getGroupMgmtCipherInternal()
 {
-	std::vector<uint8_t> payload;
 	GetGroupMgmtCipherCfmStaNetworkParam param;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_GROUP_MGMT_CIPHER_REQ, payload,
-		param, &SupplicantStaNetworkParseGetGroupMgmtCipherCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_GROUP_MGMT_CIPHER_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetGroupMgmtCipherCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get group mgmt cipher fail");
+		return {GroupMgmtCipherMask(0), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setOcspInternal(OcspType ocspType)
@@ -2295,9 +2308,9 @@ ndk::ScopedAStatus StaNetworkRpc::setOcspInternal(OcspType ocspType)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_OCSP_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_OCSP_REQ, payload, sta_iface_id_,
+		network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set ocsp fail");
 
@@ -2306,16 +2319,18 @@ ndk::ScopedAStatus StaNetworkRpc::setOcspInternal(OcspType ocspType)
 
 std::pair<OcspType, ndk::ScopedAStatus> StaNetworkRpc::getOcspInternal()
 {
-	std::vector<uint8_t> payload;
 	GetOcspCfmStaNetworkParam param;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_OCSP_REQ, payload,
-		param, &SupplicantStaNetworkParseGetOcspCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_OCSP_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetOcspCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get ocsp fail");
+		return {OcspType::NONE, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setPmkCacheInternal(
@@ -2329,9 +2344,9 @@ ndk::ScopedAStatus StaNetworkRpc::setPmkCacheInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_PMK_CACHE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_PMK_CACHE_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set pmk cache fail");
 
@@ -2351,9 +2366,9 @@ ndk::ScopedAStatus StaNetworkRpc::setKeyMgmtInternal(KeyMgmtMask mask)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_KEY_MGMT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_KEY_MGMT_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set key mgmt fail");
 
@@ -2362,16 +2377,18 @@ ndk::ScopedAStatus StaNetworkRpc::setKeyMgmtInternal(KeyMgmtMask mask)
 
 std::pair<KeyMgmtMask, ndk::ScopedAStatus> StaNetworkRpc::getKeyMgmtInternal()
 {
-	std::vector<uint8_t> payload;
 	GetKeyMgmtCfmStaNetworkParam param;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_KEY_MGMT_REQ, payload,
-		param, &SupplicantStaNetworkParseGetKeyMgmtCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_KEY_MGMT_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetKeyMgmtCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get key mgmt fail");
+		return {KeyMgmtMask::WPA_EAP, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setProtoInternal(ProtoMask mask)
@@ -2387,9 +2404,9 @@ ndk::ScopedAStatus StaNetworkRpc::setProtoInternal(ProtoMask mask)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_PROTO_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_PROTO_REQ, payload, sta_iface_id_,
+		network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set proto fail");
 
@@ -2398,16 +2415,18 @@ ndk::ScopedAStatus StaNetworkRpc::setProtoInternal(ProtoMask mask)
 
 std::pair<ProtoMask, ndk::ScopedAStatus> StaNetworkRpc::getProtoInternal()
 {
-	std::vector<uint8_t> payload;
 	GetProtoCfmStaNetworkParam param;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_PROTO_REQ, payload,
-		param, &SupplicantStaNetworkParseGetProtoCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_PROTO_REQ, std::vector<uint8_t>(),
+		sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetProtoCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get proto fail");
+		return {ProtoMask::WPA, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setGroupCipherInternal(GroupCipherMask mask)
@@ -2423,9 +2442,9 @@ ndk::ScopedAStatus StaNetworkRpc::setGroupCipherInternal(GroupCipherMask mask)
 				SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_GROUP_CIPHER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_GROUP_CIPHER_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set group cipher fail");
 
@@ -2435,16 +2454,18 @@ ndk::ScopedAStatus StaNetworkRpc::setGroupCipherInternal(GroupCipherMask mask)
 std::pair<GroupCipherMask, ndk::ScopedAStatus>
 StaNetworkRpc::getGroupCipherInternal()
 {
-	std::vector<uint8_t> payload;
 	GetGroupCipherCfmStaNetworkParam param;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_GROUP_CIPHER_REQ, payload,
-		param, &SupplicantStaNetworkParseGetGroupCipherCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_GROUP_CIPHER_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetGroupCipherCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get group cipher fail");
+		return {GroupCipherMask::WEP40, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setPairwiseCipherInternal(
@@ -2461,9 +2482,9 @@ ndk::ScopedAStatus StaNetworkRpc::setPairwiseCipherInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_PAIRWISE_CIPHER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_PAIRWISE_CIPHER_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set pairwise cipher fail");
 
@@ -2473,16 +2494,18 @@ ndk::ScopedAStatus StaNetworkRpc::setPairwiseCipherInternal(
 std::pair<PairwiseCipherMask, ndk::ScopedAStatus>
 StaNetworkRpc::getPairwiseCipherInternal()
 {
-	std::vector<uint8_t> payload;
 	GetPairwiseCipherCfmStaNetworkParam param;
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_NETWORK_GET_PAIRWISE_CIPHER_REQ, payload,
-		param, &SupplicantStaNetworkParseGetPairwiseCipherCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_NETWORK_GET_PAIRWISE_CIPHER_REQ,
+		std::vector<uint8_t>(), sta_iface_id_, network_id_);
+	if (!response || !SupplicantStaNetworkParseGetPairwiseCipherCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get pairwise cipher fail");
+		return {PairwiseCipherMask::NONE, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaNetworkRpc::setRoamingConsortiumSelectionInternal(
@@ -2496,10 +2519,9 @@ ndk::ScopedAStatus StaNetworkRpc::setRoamingConsortiumSelectionInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SET_ROAMING_CONSORTIUM_SELECTION_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set roaming consortium selection fail");
 
@@ -2516,9 +2538,9 @@ ndk::ScopedAStatus StaNetworkRpc::setEapErpInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_EAP_ERP_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_EAP_ERP_REQ, payload, sta_iface_id_,
+		network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set eap erp fail");
 
@@ -2537,9 +2559,9 @@ ndk::ScopedAStatus StaNetworkRpc::setSaeH2eModeInternal(SaeH2eMode mode)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_SET_SAE_H2E_MODE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_SET_SAE_H2E_MODE_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set sae h2e mode fail");
 
@@ -2557,9 +2579,9 @@ ndk::ScopedAStatus StaNetworkRpc::enableSaePkOnlyModeInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_NETWORK_ENABLE_SAE_PK_ONLY_MODE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_NETWORK_ENABLE_SAE_PK_ONLY_MODE_REQ, payload,
+		sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: enable sae pk only mode fail");
 
@@ -2586,10 +2608,9 @@ ndk::ScopedAStatus StaNetworkRpc::setMinimumTlsVersionEapPhase1ParamInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	STA_NETWORK_ADD_ID_TO_PAYLOAD(sta_iface_id_, network_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_NETWORK_SET_MINIMUM_TLS_VERSION_EAP_PHASE1_PARAM_REQ,
-		payload);
+		payload, sta_iface_id_, network_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set minimum tls version eap phase1 param fail");
 

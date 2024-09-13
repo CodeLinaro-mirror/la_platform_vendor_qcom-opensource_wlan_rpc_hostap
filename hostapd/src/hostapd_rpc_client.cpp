@@ -12,8 +12,15 @@
 
 #include "hostapd_rpc_client.h"
 #include "hostapd_rpc_event.h"
+#ifdef CONFIG_RPC_VENDOR_AIDL
+#include "hostapd_rpc_vendor_event.h"
+#endif
 
 using aidl::android::hardware::wifi::hostapd::HostapdRpcInitEvents;
+#ifdef CONFIG_RPC_VENDOR_AIDL
+using aidl::vendor::qti::hardware::wifi::hostapd::HostapdRpcInitVendorEvents;
+#endif
+using qti::hal::rpc::Someip;
 using qti::hal::rpc::SomeipCallback;
 using qti::hal::rpc::SomeipClient;
 using qti::hal::rpc::SomeipContext;
@@ -29,11 +36,19 @@ static std::vector<uint16_t> events;
 static std::map<uint16_t, EventDataHandler> event_handler_map;
 
 static std::shared_ptr<HostapdRpc> hostapd_aidl_service;
+#ifdef CONFIG_RPC_VENDOR_AIDL
+static std::shared_ptr<HostapdVendorRpc> hostapd_vendor_aidl_service;
+#endif
 
 static bool HostapdSomeipInitEvents()
 {
 	if (!HostapdRpcInitEvents())
 		return false;
+
+#ifdef CONFIG_RPC_VENDOR_AIDL
+	if (!HostapdRpcInitVendorEvents())
+		return false;
+#endif
 
 	return true;
 }
@@ -57,14 +72,49 @@ static bool HostapdRegisterAidlService()
 	return true;
 }
 
-static void HostapdRpcAvailabilityHandler(bool available)
+#ifdef CONFIG_RPC_VENDOR_AIDL
+static bool HostapdRegisterVendorAidlService()
 {
+	hostapd_vendor_aidl_service =
+		ndk::SharedRefBase::make<HostapdVendorRpc>();
+	if (!hostapd_vendor_aidl_service)
+		return false;
+
+	ALOGD("Add vendor service");
+	std::string vendor_instance = std::string() +
+		HostapdVendorRpc::descriptor + "/default";
+	if (AServiceManager_addService(
+		hostapd_vendor_aidl_service->asBinder().get(),
+		vendor_instance.c_str()) != STATUS_OK) {
+		hostapd_vendor_aidl_service.reset();
+		return false;
+	}
+
+	return true;
+}
+#endif
+
+static void HostapdRpcAvailabilityHandler(uint16_t service_id,
+	uint16_t instance_id, bool available)
+{
+	ALOGI("RPC service [%04x:%04x] %s.", service_id, instance_id,
+		available ? "available" : "unavailable");
+
 	if (available) {
-		ALOGI("RPC client connection available.");
-		HostapdRegisterAidlService();
+		if (!HostapdRegisterAidlService())
+			ALOGE("Add hostapd aidl service fail.");
+#ifdef CONFIG_RPC_VENDOR_AIDL
+		if (!HostapdRegisterVendorAidlService())
+			ALOGE("Add hostapd vendor aidl service fail.");
+#endif
 	} else {
-		ALOGI("RPC client connection unavailable.");
-		LOG(FATAL) << "hostapd rpc connection lost.";
+		ALOGE("hostapd rpc connection lost.");
+
+		HostapdSomeipClientStop();
+		HostapdSomeipClientDeinit();
+
+		if (hostapd_aidl_service)
+			hostapd_aidl_service->terminate();
 	}
 }
 
@@ -117,18 +167,21 @@ bool HostapdSomeipClientInit()
 {
 	HostapdSomeipInitEvents();
 
+	SomeipCallback callback(&HostapdRpcAvailabilityHandler,
+		&HostapdRpcMessageHandler);
 	SomeipContext context(WIFI_HOSTAPD_SERVICE_ID,
 		HOSTAPD_INSTANCE_ID, HOSTAPD_EVNTGROUP_ID, events);
-	SomeipCallback callback(&HostapdRpcAvailabilityHandler,
-		nullptr, &HostapdRpcMessageHandler);
-	context.registerCallback(callback);
 
+	Someip::setup(callback);
 	client = std::make_shared<SomeipClient>(
 		HOSTAPD_SOMEIP_CLIENT_NAME, context);
-	if (!client)
+	if (!client) {
+		ALOGE("Hostapd rpc client init fail");
+		Someip::destroy();
 		return false;
+	}
 
-	return client->init();
+	return true;
 }
 
 void HostapdSomeipClientDeinit()
@@ -136,6 +189,7 @@ void HostapdSomeipClientDeinit()
 	if (client) {
 		client->deinit();
 		client.reset();
+		Someip::destroy();
 	}
 
 	events.clear();
@@ -167,13 +221,23 @@ std::shared_ptr<HostapdRpc> HostapdGetAidlService()
 	return hostapd_aidl_service;
 }
 
+#ifdef CONFIG_RPC_VENDOR_AIDL
+std::shared_ptr<HostapdVendorRpc> HostapdGetVendorAidlService()
+{
+	return hostapd_vendor_aidl_service;
+}
+#endif
+
 std::shared_ptr<SomeipMessage> HostapdSendRequestAndRecvReply(
 	uint16_t method_id, const std::vector<uint8_t>& payload)
 {
 	if (!client)
 		return nullptr;
 
-	return client->sendRequestAndWaitForReply(method_id, payload);
+	auto request = std::make_shared<SomeipMessage>(
+		SomeipMessage::createRequest(WIFI_HOSTAPD_SERVICE_ID,
+			HOSTAPD_INSTANCE_ID, method_id, payload, true));
+	return client->sendRequestAndWaitForReply(request);
 }
 
 ndk::ScopedAStatus HostapdSendMessageAndRecvReplyStatus(uint16_t method_id,

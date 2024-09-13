@@ -30,6 +30,7 @@
 LOCAL_DIR_PATH:= $(call my-dir)
 
 CONFIG_RPC_CERTIFICATE := n
+CONFIG_RPC_VENDOR_AIDL := y
 
 L_CFLAGS = -DCONFIG_RPC_SAE_PK
 L_CFLAGS += -DCONFIG_RPC_DPP
@@ -80,6 +81,16 @@ LOCAL_SRC_FILES += \
     src/supplicant_rpc_certificate.cpp
 LOCAL_SHARED_LIBRARIES += \
     android.system.keystore2-V1-ndk
+endif
+ifeq ($(CONFIG_RPC_VENDOR_AIDL), y)
+LOCAL_CFLAGS += -DCONFIG_RPC_VENDOR_AIDL
+LOCAL_SRC_FILES += \
+    src/supplicant_rpc_vendor.cpp \
+    src/supplicant_rpc_vendor_event.cpp \
+    src/vendor_sta_iface_rpc.cpp
+LOCAL_SHARED_LIBRARIES += \
+    libqti-supplicant-vendor-message \
+    vendor.qti.hardware.wifi.supplicant-V2-ndk
 endif
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
