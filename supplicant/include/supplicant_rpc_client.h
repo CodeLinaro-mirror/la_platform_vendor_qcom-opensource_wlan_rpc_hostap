@@ -8,8 +8,6 @@
 
 #include <someip_client.h>
 
-#include "supplicant_rpc_common.h"
-
 typedef std::function<void(uint8_t*, size_t)> EventDataHandler;
 
 bool SupplicantSomeipClientInit();
@@ -20,32 +18,16 @@ void SupplicantSomeipClientStop();
 
 void SupplicantRegisterEventHandler(uint16_t id, EventDataHandler handler);
 
-void SupplicantSendRequest(uint16_t method_id,
-	const std::vector<uint8_t>& payload);
+void SupplicantSendRequest(uint16_t methodId,
+	const std::vector<uint8_t>& data = {},
+	uint16_t staIfaceId = 0, uint16_t networkId = 0);
 
-std::shared_ptr<qti::hal::rpc::SomeipMessage>
-	SupplicantSendRequestAndRecvReply(uint16_t method_id,
-		const std::vector<uint8_t>& payload);
+std::shared_ptr<qti::hal::rpc::SomeipMessage> SupplicantSendRequestAndRecvReply(
+	uint16_t methodId, const std::vector<uint8_t>& data = {},
+	uint16_t staIfaceId = 0, uint16_t networkId = 0);
 
-ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyStatus(uint16_t method_id,
-	const std::vector<uint8_t>& payload);
-
-template <typename ParamType>
-ndk::ScopedAStatus SupplicantSendMessageAndRecvReplyResult(uint16_t method_id,
-	const std::vector<uint8_t>& payload, ParamType& param,
-	bool (*Parser)(const uint8_t*, size_t, ParamType&))
-{
-	auto resp = SupplicantSendRequestAndRecvReply(method_id, payload);
-	if (!resp)
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_UNSUPPORTED);
-
-	if (!Parser || !Parser(resp->getData(), resp->getLength(), param))
-		return SupplicantCreateStatus(
-			SupplicantStatusCode::FAILURE_UNSUPPORTED);
-
-	return SupplicantCreateStatus(
-		param.status.status, param.status.info.c_str());
-}
+ndk::ScopedAStatus SupplicantSendRequestAndRecvReplyStatus(
+	uint16_t methodId, const std::vector<uint8_t>& data = {},
+	uint16_t staIfaceId = 0, uint16_t networkId = 0);
 
 #endif /* SUPPLICANT_RPC_CLIENT_H */

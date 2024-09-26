@@ -29,6 +29,8 @@
 
 LOCAL_DIR_PATH:= $(call my-dir)
 
+CONFIG_RPC_VENDOR_AIDL := y
+
 L_CPPFLAGS = -Wall -Werror
 L_CPPFLAGS += -Wno-unused-function
 L_CPPFLAGS += -Wno-unused-parameter
@@ -56,6 +58,15 @@ LOCAL_SHARED_LIBRARIES := \
     libqti_someip_util \
     libqti-wifi-hostapd-message \
     libvsomeip3
+ifeq ($(CONFIG_RPC_VENDOR_AIDL), y)
+LOCAL_CFLAGS += -DCONFIG_RPC_VENDOR_AIDL
+LOCAL_SRC_FILES += \
+    src/hostapd_rpc_vendor.cpp \
+    src/hostapd_rpc_vendor_event.cpp
+LOCAL_SHARED_LIBRARIES += \
+    libqti-hostapd-vendor-message \
+    vendor.qti.hardware.wifi.hostapd-V1-ndk
+endif
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
 include $(BUILD_SHARED_LIBRARY)

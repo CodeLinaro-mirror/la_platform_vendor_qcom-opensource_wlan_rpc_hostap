@@ -44,6 +44,8 @@ using aidl::android::hardware::wifi::supplicant::SupplicantStatusCode;
 #define ETH_ALEN	6
 #endif
 
+#define SUPPLICANT_MESSAGE_PAYLOAD_HEADER_SIZE	4
+
 inline ndk::ScopedAStatus SupplicantCreateStatus(int32_t code,
 	const char* description = NULL)
 {
@@ -64,6 +66,9 @@ inline ndk::ScopedAStatus SupplicantCreateStatus(SupplicantStatusCode code,
 {
 	return SupplicantCreateStatus(static_cast<int32_t>(code), description);
 }
+
+#define SupplicantParam2NdkStatus(ParamStatus)	\
+	SupplicantCreateStatus((ParamStatus).status, (ParamStatus).info.c_str())
 
 template <typename ObjT, typename WorkFuncT, typename... Args>
 ndk::ScopedAStatus ValidateAndCall(
