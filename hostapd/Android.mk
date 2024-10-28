@@ -70,4 +70,39 @@ endif
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
 include $(BUILD_SHARED_LIBRARY)
+#######################################
+include $(CLEAR_VARS)
+LOCAL_PATH := $(LOCAL_DIR_PATH)
+LOCAL_MODULE := libqti_hostapd_cem_rpc_impl
+LOCAL_VENDOR_MODULE := true
+LOCAL_CFLAGS := $(L_CFLAGS)
+LOCAL_CFLAGS += -DCONFIG_HOSTAPD_RPC_CEM
+LOCAL_CPPFLAGS := $(L_CPPFLAGS)
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/include
+LOCAL_SRC_FILES := \
+    src/hostapd_rpc.cpp \
+    src/hostapd_rpc_api.cpp \
+    src/hostapd_rpc_client.cpp \
+    src/hostapd_rpc_event.cpp
+LOCAL_SHARED_LIBRARIES := \
+    android.hardware.wifi.hostapd-V1-ndk \
+    libbinder_ndk \
+    libbase \
+    libutils \
+    liblog \
+    libqti_someip_util \
+    libqti-wifi-hostapd-message \
+    libvsomeip3
+ifeq ($(CONFIG_RPC_VENDOR_AIDL), y)
+LOCAL_CFLAGS += -DCONFIG_RPC_VENDOR_AIDL
+LOCAL_SRC_FILES += \
+    src/hostapd_rpc_vendor.cpp \
+    src/hostapd_rpc_vendor_event.cpp
+LOCAL_SHARED_LIBRARIES += \
+    libqti-hostapd-vendor-message \
+    vendor.qti.hardware.wifi.hostapd-V1-ndk
+endif
+LOCAL_EXPORT_C_INCLUDE_DIRS := \
+    $(LOCAL_PATH)/include
+include $(BUILD_SHARED_LIBRARY)
 endif # ENABLE_SOMEIP
