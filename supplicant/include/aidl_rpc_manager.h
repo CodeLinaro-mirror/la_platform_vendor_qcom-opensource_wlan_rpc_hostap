@@ -57,8 +57,8 @@
 #include "sta_network_rpc.h"
 #include "supplicant_rpc.h"
 #ifdef CONFIG_RPC_VENDOR_AIDL
-#include "vendorsta_iface_rpc.h"
 #include "supplicant_vendor_rpc.h"
+#include "vendor_sta_iface_rpc.h"
 #endif
 
 namespace aidl {
@@ -71,8 +71,8 @@ namespace supplicant {
 using aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIfaceCallback;
 using aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIface;
 using aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendor;
-using aidl::vendor::qti::hardware::wifi::supplicant::VendorStaIface;
-using aidl::vendor::qti::hardware::wifi::supplicant::SupplicantVendor;
+using aidl::vendor::qti::hardware::wifi::supplicant::VendorStaIfaceRpc;
+using aidl::vendor::qti::hardware::wifi::supplicant::SupplicantVendorRpc;
 #endif
 
 /**
@@ -89,7 +89,6 @@ public:
 
 	int startRpcClient();
 	void stopRpcClient();
-	void rpcServiceReady();
 
 	int registerAidlService();
 	int registerInterface(IfaceType type, const std::string& ifname,
@@ -141,16 +140,22 @@ public:
 		const std::shared_ptr<ISupplicantStaNetworkCallback> &callback);
 	int registerNonStandardCertCallbackAidlObject(
 		const std::shared_ptr<INonStandardCertCallback> &callback);
+#ifdef CONFIG_RPC_CERTIFICATE
 	std::optional<std::vector<uint8_t>> getCertificate(const char* alias);
 	std::optional<std::vector<std::string>> listAliases(const char *prefix);
+#endif
 #ifdef CONFIG_RPC_VENDOR_AIDL
-	int registerVendorAidlService(struct wpa_global *global);
+	int registerVendorAidlService();
 	int getVendorStaIfaceAidlObjectByIfname(
 		const std::string &ifname,
 		std::shared_ptr<ISupplicantVendorStaIface> *iface_object);
 	int addVendorStaIfaceCallbackAidlObject(
 		const std::string &ifname,
 		const std::shared_ptr<ISupplicantVendorStaIfaceCallback> &callback);
+	void callWithEachVendorStaIfaceCallback(
+		const std::string &ifname,
+		const std::function<ndk::ScopedAStatus(
+		std::shared_ptr<ISupplicantVendorStaIfaceCallback>)> &method);
 #endif
 
 private:
@@ -179,10 +184,6 @@ private:
 		const std::string &ifname,
 		const std::shared_ptr<ISupplicantVendorStaIfaceCallback> &callback);
 	bool checkForVendorStaIfaceCallback(const std::string &ifname);
-	void callWithEachVendorStaIfaceCallback(
-		const std::string &ifname,
-		const std::function<ndk::ScopedAStatus(
-		std::shared_ptr<ISupplicantVendorStaIfaceCallback>)> &method);
 #endif
 
 	// Singleton instance of this class.
@@ -240,11 +241,11 @@ private:
 	std::shared_ptr<INonStandardCertCallback> non_standard_cert_callback_;
 
 #ifdef CONFIG_RPC_VENDOR_AIDL
-	std::shared_ptr<SupplicantVendor> supplicantvendor_object_;
+	std::shared_ptr<SupplicantVendorRpc> supplicantvendor_object_;
         // Map of all the STA interface specific aidl objects controlled by
         // wpa_supplicant. This map is keyed in by the corresponding
         // |ifname|.
-	std::map<const std::string, std::shared_ptr<VendorStaIface>>
+	std::map<const std::string, std::shared_ptr<VendorStaIfaceRpc>>
 		vendor_sta_iface_object_map_;
 	std::map<const std::string,
 		std::vector<std::shared_ptr<ISupplicantVendorStaIfaceCallback>>>

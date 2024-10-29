@@ -10,47 +10,61 @@
 #include "aidl_rpc_manager.h"
 #include "supplicant_rpc_certificate.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_event.h"
 
 namespace {
 
 using aidl::android::hardware::wifi::supplicant::AidlRpcManager;
 
-static void SupplicantRpcHanleGetCertificate(uint8_t* data, size_t length,
-	std::vector<uint8_t>& response)
+static void SupplicantRpcHanleGetCertificate(uint8_t* data, size_t length)
 {
+	if (!data || length < SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE)
+		return;
+
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	std::string alias;
-	if (!NonStandardCertParseGetBlobReq(data, length, alias))
+	if (!NonStandardCertParseGetBlobReq(
+		data + SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE,
+		length - SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE, alias))
 		return;
 
-	if (auto cert = manager->getCertificate(alias.c_str()))
-		NonStandardCertSerializeGetBlobCfm(cert.value(), response);
-	else
+	if (auto cert = manager->getCertificate(alias.c_str())) {
+		std::vector<uint8_t> payload;
+		NonStandardCertSerializeGetBlobCfm(cert.value(), payload);
+		SupplicantSendRequest(NON_STANDARD_CERT_GET_BLOB_REQ, payload);
+	} else {
 		ALOGE("Supplicant rpc get certificate fail");
-
+	}
 }
 
-static void SupplicantRpcHanleListAliases(uint8_t* data, size_t length,
-	std::vector<uint8_t>& response)
+static void SupplicantRpcHanleListAliases(uint8_t* data, size_t length)
 {
+	if (!data || length < SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE)
+		return;
+
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
 	if (!manager)
 		return;
 
 	std::string prefix;
-	if (!NonStandardCertParseListAliasesReq(data, length, prefix))
+	if (!NonStandardCertParseListAliasesReq(
+		data + SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE,
+		length - SUPPLICANT_EVENT_PAYLOAD_MIN_SIZE, prefix))
 		return;
 
-	if (auto results = manager->listAliases(prefix.c_str()))
+	if (auto results = manager->listAliases(prefix.c_str())) {
+		std::vector<uint8_t> payload;
 		NonStandardCertSerializeListAliasesCfm(results.value(),
-			response);
-	else
+			payload);
+		SupplicantSendRequest(NON_STANDARD_CERT_LIST_ALIASES_REQ,
+			payload);
+	} else {
 		ALOGE("Supplicant rpc list aliases fail");
+	}
 }
-
 } // root namespace
 
 namespace aidl {
@@ -61,11 +75,11 @@ namespace supplicant {
 
 bool SupplicantRpcInitCertificateRequests()
 {
-	SupplicantRegisterRequestHandler(
-		NON_STANDARD_CERT_GET_BLOB_REQ,
+	SupplicantRegisterEventHandler(
+		NON_STANDARD_CERT_GET_BLOB_REQ + 0x8400,
 		&SupplicantRpcHanleGetCertificate);
-	SupplicantRegisterRequestHandler(
-		NON_STANDARD_CERT_LIST_ALIASES_REQ,
+	SupplicantRegisterEventHandler(
+		NON_STANDARD_CERT_LIST_ALIASES_REQ + 0x8400,
 		&SupplicantRpcHanleListAliases);
 
 	return true;

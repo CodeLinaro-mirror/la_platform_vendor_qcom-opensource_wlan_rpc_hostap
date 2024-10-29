@@ -46,11 +46,10 @@
 #include <utils/Log.h>
 
 #include "aidl_rpc_manager.h"
+#ifdef CONFIG_RPC_CERTIFICATE
 #include "certificate_utils.h"
-#include "supplicant_rpc_client.h"
-#ifdef CONFIG_RPC_VENDOR_AIDL
-#include "vendorsta_iface.h"
 #endif
+#include "supplicant_rpc_client.h"
 
 namespace {
 /**
@@ -214,12 +213,6 @@ namespace hardware {
 namespace wifi {
 namespace supplicant {
 
-#ifdef CONFIG_RPC_VENDOR_AIDL
-using ::aidl::vendor::qti::hardware::wifi::supplicant::VendorStaIface;
-using ::aidl::vendor::qti::hardware::wifi::supplicant::SupplicantVendor;
-using ::aidl::vendor::qti::hardware::wifi::supplicant::ISupplicantVendorStaIfaceCallback;
-#endif
-
 AidlRpcManager *AidlRpcManager::instance_ = NULL;
 
 AidlRpcManager::AidlRpcManager() {}
@@ -274,11 +267,6 @@ void AidlRpcManager::stopRpcClient()
 	ALOGI("RPC client stopped.");
 }
 
-void AidlRpcManager::rpcServiceReady()
-{
-	registerAidlService();
-}
-
 int AidlRpcManager::registerAidlService()
 {
 	// Create the main aidl service object and register it.
@@ -303,9 +291,10 @@ int AidlRpcManager::registerVendorAidlService()
 {
 	// Create the main aidl service object and register it.
 	ALOGI("Starting vendor AIDL supplicant rpc");
-	supplicantvendor_object_ = ndk::SharedRefBase::make<SupplicantVendor>();
+	supplicantvendor_object_ =
+		ndk::SharedRefBase::make<SupplicantVendorRpc>();
 	std::string instance =
-		std::string() + SupplicantVendor::descriptor + "/default";
+		std::string() + ISupplicantVendor::descriptor + "/default";
 	if (AServiceManager_addService(
 		supplicantvendor_object_->asBinder().get(),
 		instance.c_str()) != STATUS_OK)
@@ -350,11 +339,11 @@ int AidlRpcManager::registerInterface(IfaceType type,
 		std::vector<std::shared_ptr<ISupplicantStaIfaceCallback>>();
 
 #ifdef CONFIG_RPC_VENDOR_AIDL
-	if (addAidlObjectToMap<VendorStaIface>(
+	if (addAidlObjectToMap<VendorStaIfaceRpc>(
 		ifname,
-		ndk::SharedRefBase::make<VendorStaIface>(ifname, instance_id),
+		ndk::SharedRefBase::make<VendorStaIfaceRpc>(ifname, instance_id),
 		vendor_sta_iface_object_map_)) {
-		ALOGR("Failed to register vendor STA interface %s"
+		ALOGE("Failed to register vendor STA interface %s"
 			" with AIDL control", ifname.c_str());
 		return 1;
 	}
@@ -642,6 +631,7 @@ int AidlRpcManager::registerNonStandardCertCallbackAidlObject(
 	return 0;
 }
 
+#ifdef CONFIG_RPC_CERTIFICATE
 std::optional<std::vector<uint8_t>> AidlRpcManager::getCertificate(
 	const char* alias)
 {
@@ -665,6 +655,7 @@ std::optional<std::vector<std::string>> AidlRpcManager::listAliases(
 	return certificate_utils::listAliases(prefix,
 		non_standard_cert_callback_);
 }
+#endif
 
 #ifdef CONFIG_RPC_VENDOR_AIDL
 int AidlRpcManager::getVendorStaIfaceAidlObjectByIfname(
@@ -690,6 +681,20 @@ int AidlRpcManager::addVendorStaIfaceCallbackAidlObject(
 		death_notifier_, ifname, callback,
 		vendor_sta_iface_callbacks_map_);
 }
+
+void AidlRpcManager::callWithEachVendorStaIfaceCallback(
+	const std::string& ifname,
+	const std::function<
+		ndk::ScopedAStatus(
+			std::shared_ptr<ISupplicantVendorStaIfaceCallback>)
+		> &method)
+{
+	if (!checkForVendorStaIfaceCallback(ifname))
+		return;
+
+	callWithEachCallback(ifname, method, vendor_sta_iface_callbacks_map_);
+}
+
 #endif
 
 #ifdef CONFIG_RPC_P2P
@@ -825,7 +830,7 @@ bool AidlRpcManager::checkForVendorStaIfaceCallback(const std::string &ifname)
 	auto iter = vendor_sta_iface_callbacks_map_.find(ifname);
 	if (iter == vendor_sta_iface_callbacks_map_.end())
 		return false;
-	const auto &callback_list = iface_callback_map_iter->second;
+	const auto &callback_list = iter->second;
 	for (const auto &callback : callback_list) {
 		auto vendorCallback = callback;
 		if (vendorCallback != nullptr)
@@ -833,25 +838,6 @@ bool AidlRpcManager::checkForVendorStaIfaceCallback(const std::string &ifname)
 	}
 	ALOGE("No VendorStaIfaceCallback is register");
 	return false;
-}
-
-/**
- * Helper function to invoke the provided vendor callback method on all the
- * registered interface vendor callback aidl objects for the specified
- * |ifname|.
- *
- * @param ifname Name of the corresponding interface.
- * @param method Pointer to the required aidl method from
- * |ISupplicantVendorIfaceCallback|.
- */
-void AidlRpcManager::callWithEachVendorStaIfaceCallback(
-	const std::string& ifname,
-	const std::function<
-		ndk::ScopedAStatus(
-			std::shared_ptr<ISupplicantVendorStaIfaceCallback>)
-		> &method)
-{
-	callWithEachCallback(ifname, method, vendor_sta_iface_callbacks_map_);
 }
 #endif
 

@@ -29,11 +29,18 @@
 
 LOCAL_DIR_PATH:= $(call my-dir)
 
+CONFIG_RPC_CERTIFICATE := n
+CONFIG_RPC_VENDOR_AIDL := y
+
 L_CFLAGS = -DCONFIG_RPC_SAE_PK
 L_CFLAGS += -DCONFIG_RPC_DPP
 L_CFLAGS += -DCONFIG_RPC_FILS
 L_CFLAGS += -DCONFIG_RPC_WPS
 L_CFLAGS += -DCONFIG_RPC_MBO
+
+ifeq ($(CONFIG_RPC_CERTIFICATE), y)
+L_CFLAGS += -DCONFIG_RPC_CERTIFICATE
+endif
 
 L_CPPFLAGS = -Wall -Werror
 L_CPPFLAGS += -Wno-unused-function
@@ -51,16 +58,13 @@ LOCAL_CPPFLAGS := $(L_CPPFLAGS)
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/include
 LOCAL_SRC_FILES := \
     src/aidl_rpc_manager.cpp \
-    src/certificate_utils.cpp \
     src/sta_iface_rpc.cpp \
     src/sta_network_rpc.cpp \
     src/supplicant_rpc.cpp \
-    src/supplicant_rpc_certificate.cpp \
     src/supplicant_rpc_client.cpp \
     src/supplicant_rpc_event.cpp
 LOCAL_SHARED_LIBRARIES := \
     android.hardware.wifi.supplicant-V2-ndk \
-    android.system.keystore2-V1-ndk \
     libbinder_ndk \
     libbase \
     libcrypto \
@@ -71,6 +75,23 @@ LOCAL_SHARED_LIBRARIES := \
     libssl \
     libutils \
     libvsomeip3
+ifeq ($(CONFIG_RPC_CERTIFICATE), y)
+LOCAL_SRC_FILES += \
+    src/certificate_utils.cpp \
+    src/supplicant_rpc_certificate.cpp
+LOCAL_SHARED_LIBRARIES += \
+    android.system.keystore2-V1-ndk
+endif
+ifeq ($(CONFIG_RPC_VENDOR_AIDL), y)
+LOCAL_CFLAGS += -DCONFIG_RPC_VENDOR_AIDL
+LOCAL_SRC_FILES += \
+    src/supplicant_rpc_vendor.cpp \
+    src/supplicant_rpc_vendor_event.cpp \
+    src/vendor_sta_iface_rpc.cpp
+LOCAL_SHARED_LIBRARIES += \
+    libqti-supplicant-vendor-message \
+    vendor.qti.hardware.wifi.supplicant-V2-ndk
+endif
 LOCAL_EXPORT_C_INCLUDE_DIRS := \
     $(LOCAL_PATH)/include
 include $(BUILD_SHARED_LIBRARY)

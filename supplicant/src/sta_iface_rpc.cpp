@@ -41,6 +41,7 @@
 #include "aidl_rpc_manager.h"
 #include "sta_iface_rpc.h"
 #include "supplicant_rpc_client.h"
+#include "supplicant_rpc_common.h"
 
 namespace {
 constexpr uint32_t kMaxAnqpElems = 100;
@@ -615,14 +616,9 @@ std::pair<IfaceType, ndk::ScopedAStatus> StaIfaceRpc::getTypeInternal()
 ndk::ScopedAStatus StaIfaceRpc::filsHlpFlushRequestInternal()
 {
 #ifdef CONFIG_RPC_FILS
-	std::vector<uint8_t> payload;
-	std::vector<uint8_t> response;
-
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	return SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_FILS_HLP_FLUSH_REQUEST_REQ, payload);
-
+	return SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_FILS_HLP_FLUSH_REQUEST_REQ,
+		std::vector<uint8_t>(), instance_id_);
 #else /* CONFIG_RPC_FILS */
 	return SupplicantCreateStatus(
 		SupplicantStatusCode::FAILURE_UNSUPPORTED);
@@ -645,10 +641,9 @@ ndk::ScopedAStatus StaIfaceRpc::filsHlpAddRequestInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	return SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_FILS_HLP_ADD_REQUEST_REQ, payload);
+	return SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_FILS_HLP_ADD_REQUEST_REQ,
+		payload, instance_id_);
 #endif /* CONFIG_RPC_FILS */
 	return SupplicantCreateStatus(
 		SupplicantStatusCode::FAILURE_UNSUPPORTED);
@@ -657,19 +652,24 @@ ndk::ScopedAStatus StaIfaceRpc::filsHlpAddRequestInternal(
 std::pair<std::shared_ptr<ISupplicantStaNetwork>, ndk::ScopedAStatus>
 StaIfaceRpc::addNetworkInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
 	AddNetworkCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_ADD_NETWORK_REQ, payload,
-		param, &SupplicantStaIfaceParseAddNetworkCfm);
-	if (!status.isOk()) {
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_ADD_NETWORK_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseAddNetworkCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("Add network request fail");
-		return {nullptr, std::move(status)};
+		return {nullptr, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
 	}
 
-	ALOGI("RPC: Add Network for %s with instanceId %d",
+	if (param.result & 0xffff0000) {
+		ALOGE("RPC: invalid network id 0x%x", param.result);
+		return {nullptr, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_UNKNOWN)};
+	}
+
+	ALOGI("RPC: Add Network for %s with instanceId 0x%x",
 		ifname_.c_str(), param.result);
 
 	AidlRpcManager *aidl_rpc_manager = AidlRpcManager::getInstance();
@@ -701,9 +701,8 @@ ndk::ScopedAStatus StaIfaceRpc::removeNetworkInternal(int32_t id)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_REMOVE_NETWORK_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_REMOVE_NETWORK_REQ, payload, instance_id_);
 	if (!status.isOk()) {
 		ALOGE("RPC: remove network %d fail", id);
 		return status;
@@ -741,16 +740,15 @@ StaIfaceRpc::getNetworkInternal(int32_t id)
 std::pair<std::vector<int32_t>, ndk::ScopedAStatus>
 StaIfaceRpc::listNetworksInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
 	ListNetworksCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_LIST_NETWORKS_REQ, payload,
-		param, &SupplicantStaIfaceParseListNetworksCfm);
-	if (!status.isOk()) {
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_LIST_NETWORKS_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseListNetworksCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: list networks fail");
-		return {std::vector<int32_t>(), std::move(status)};
+		return {std::vector<int32_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
 	}
 
 	return {std::move(param.result), ndk::ScopedAStatus::ok()};
@@ -771,11 +769,9 @@ ndk::ScopedAStatus StaIfaceRpc::registerCallbackInternal(
 
 ndk::ScopedAStatus StaIfaceRpc::reassociateInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_REASSOCIATE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_REASSOCIATE_REQ, std::vector<uint8_t>(),
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: reassociate fail");
 
@@ -784,11 +780,9 @@ ndk::ScopedAStatus StaIfaceRpc::reassociateInternal()
 
 ndk::ScopedAStatus StaIfaceRpc::reconnectInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_RECONNECT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_RECONNECT_REQ, std::vector<uint8_t>(),
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: reconnect fail");
 
@@ -797,11 +791,9 @@ ndk::ScopedAStatus StaIfaceRpc::reconnectInternal()
 
 ndk::ScopedAStatus StaIfaceRpc::disconnectInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_DISCONNECT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_DISCONNECT_REQ, std::vector<uint8_t>(),
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: disconnect fail");
 
@@ -817,9 +809,8 @@ ndk::ScopedAStatus StaIfaceRpc::setPowerSaveInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_POWER_SAVE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_POWER_SAVE_REQ, payload, instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set power save fail");
 
@@ -841,9 +832,9 @@ ndk::ScopedAStatus StaIfaceRpc::initiateTdlsDiscoverInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_INITIATE_TDLS_DISCOVER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_INITIATE_TDLS_DISCOVER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: initiate TDLS Discover fail");
 
@@ -865,9 +856,9 @@ ndk::ScopedAStatus StaIfaceRpc::initiateTdlsSetupInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_INITIATE_TDLS_SETUP_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_INITIATE_TDLS_SETUP_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: initiate TDLS Setup fail");
 
@@ -889,9 +880,9 @@ ndk::ScopedAStatus StaIfaceRpc::initiateTdlsTeardownInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_INITIATE_TDLS_TEARDOWN_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_INITIATE_TDLS_TEARDOWN_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: initiate TDLS Teardwon fail");
 
@@ -916,9 +907,9 @@ ndk::ScopedAStatus StaIfaceRpc::initiateAnqpQueryInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_INITIATE_ANQP_QUERY_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_INITIATE_ANQP_QUERY_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: initiate Anqp Query fail");
 
@@ -940,9 +931,9 @@ ndk::ScopedAStatus StaIfaceRpc::initiateVenueUrlAnqpQueryInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_INITIATE_VENUE_URL_ANQP_QUERY_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_INITIATE_VENUE_URL_ANQP_QUERY_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: initiate Venue Url Anqp Query fail");
 
@@ -964,9 +955,9 @@ ndk::ScopedAStatus StaIfaceRpc::initiateHs20IconQueryInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_INITIATE_HS20_ICON_QUERY_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_INITIATE_HS20_ICON_QUERY_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: initiate HS20 Icon Query fail");
 
@@ -976,16 +967,15 @@ ndk::ScopedAStatus StaIfaceRpc::initiateHs20IconQueryInternal(
 std::pair<std::vector<uint8_t>, ndk::ScopedAStatus>
 StaIfaceRpc::getMacAddressInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
 	GetMacAddressCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_GET_MAC_ADDRESS_REQ, payload,
-		param, &SupplicantStaIfaceParseGetMacAddressCfm);
-	if (!status.isOk()) {
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_GET_MAC_ADDRESS_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseGetMacAddressCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get mac address fail");
-		return {std::vector<uint8_t>(), std::move(status)};
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
 	}
 
 	return {param.result, ndk::ScopedAStatus::ok()};
@@ -993,11 +983,9 @@ StaIfaceRpc::getMacAddressInternal()
 
 ndk::ScopedAStatus StaIfaceRpc::startRxFilterInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_START_RX_FILTER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_START_RX_FILTER_REQ,
+		std::vector<uint8_t>(), instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: start rx filter fail");
 
@@ -1006,11 +994,9 @@ ndk::ScopedAStatus StaIfaceRpc::startRxFilterInternal()
 
 ndk::ScopedAStatus StaIfaceRpc::stopRxFilterInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_STOP_RX_FILTER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_STOP_RX_FILTER_REQ, std::vector<uint8_t>(),
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: stop rx filter fail");
 
@@ -1027,9 +1013,8 @@ ndk::ScopedAStatus StaIfaceRpc::addRxFilterInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_ADD_RX_FILTER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_ADD_RX_FILTER_REQ, payload, instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: add rx filter fail");
 
@@ -1046,9 +1031,9 @@ ndk::ScopedAStatus StaIfaceRpc::removeRxFilterInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_REMOVE_RX_FILTER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_REMOVE_RX_FILTER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: remove rx filter fail");
 
@@ -1066,9 +1051,9 @@ ndk::ScopedAStatus StaIfaceRpc::setBtCoexistenceModeInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_BT_COEXISTENCE_MODE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_BT_COEXISTENCE_MODE_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set btcoex mode fail");
 
@@ -1086,10 +1071,9 @@ ndk::ScopedAStatus StaIfaceRpc::setBtCoexistenceScanModeEnabledInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_IFACE_SET_BT_COEXISTENCE_SCAN_MODE_ENABLED_REQ,
-		payload);
+		payload, instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set btcoex scan mode enabled fail");
 
@@ -1106,9 +1090,9 @@ ndk::ScopedAStatus StaIfaceRpc::setSuspendModeEnabledInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_SUSPEND_MODE_ENABLED_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_SUSPEND_MODE_ENABLED_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set suspend mode enabled fail");
 
@@ -1129,9 +1113,9 @@ ndk::ScopedAStatus StaIfaceRpc::setCountryCodeInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_COUNTRY_CODE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_COUNTRY_CODE_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set country code fail");
 
@@ -1154,9 +1138,9 @@ ndk::ScopedAStatus StaIfaceRpc::startWpsRegistrarInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_START_WPS_REGISTRAR_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_START_WPS_REGISTRAR_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: start WPS registrar fail");
 
@@ -1180,9 +1164,8 @@ ndk::ScopedAStatus StaIfaceRpc::startWpsPbcInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_START_WPS_PBC_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_START_WPS_PBC_REQ, payload, instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: start WPS PBC fail");
 
@@ -1202,9 +1185,9 @@ ndk::ScopedAStatus StaIfaceRpc::startWpsPinKeypadInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_START_WPS_PIN_KEYPAD_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_START_WPS_PIN_KEYPAD_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: start WPS PIN Keypad fail");
 
@@ -1231,15 +1214,18 @@ StaIfaceRpc::startWpsPinDisplayInternal(const std::vector<uint8_t> &bssid)
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	StartWpsPinDisplayCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_IFACE_START_WPS_PIN_DISPLAY_REQ, payload,
-		param, &SupplicantStaIfaceParseStartWpsPinDisplayCfm);
-	if (!status.isOk())
+		instance_id_);
+	if (!response || !SupplicantStaIfaceParseStartWpsPinDisplayCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: start WPS PIN Display fail");
+		return {"", SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 #endif
 	return {"",
 		SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
@@ -1248,10 +1234,9 @@ StaIfaceRpc::startWpsPinDisplayInternal(const std::vector<uint8_t> &bssid)
 ndk::ScopedAStatus StaIfaceRpc::cancelWpsInternal()
 {
 #ifdef CONFIG_RPC_WPS
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_CANCEL_WPS_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_CANCEL_WPS_REQ, std::vector<uint8_t>(),
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: cancel WPS fail");
 
@@ -1271,9 +1256,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsDeviceNameInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_DEVICE_NAME_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_DEVICE_NAME_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS Device name fail");
 
@@ -1293,9 +1278,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsDeviceTypeInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_DEVICE_TYPE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_DEVICE_TYPE_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS Device type fail");
 
@@ -1316,9 +1301,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsManufacturerInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_MANUFACTURER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_MANUFACTURER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS manufacturer fail");
 
@@ -1339,9 +1324,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsModelNameInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_MODEL_NAME_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_MODEL_NAME_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS model name fail");
 
@@ -1362,9 +1347,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsModelNumberInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_MODEL_NUMBER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_MODEL_NUMBER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS model number fail");
 
@@ -1385,9 +1370,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsSerialNumberInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_SERIAL_NUMBER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_SERIAL_NUMBER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS serial number fail");
 
@@ -1408,9 +1393,9 @@ ndk::ScopedAStatus StaIfaceRpc::setWpsConfigMethodsInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_WPS_CONFIG_METHODS_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_WPS_CONFIG_METHODS_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set WPS condig methods fail");
 
@@ -1429,9 +1414,9 @@ ndk::ScopedAStatus StaIfaceRpc::setExternalSimInternal(bool useExternalSim)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_EXTERNAL_SIM_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_EXTERNAL_SIM_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set external sim fail");
 
@@ -1450,15 +1435,18 @@ std::pair<uint32_t, ndk::ScopedAStatus> StaIfaceRpc::addExtRadioWorkInternal(
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	AddExtRadioWorkCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_IFACE_ADD_EXT_RADIO_WORK_REQ, payload,
-		param, &SupplicantStaIfaceParseAddExtRadioWorkCfm);
-	if (!status.isOk())
+		instance_id_);
+	if (!response || !SupplicantStaIfaceParseAddExtRadioWorkCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: add ext radio work fail");
+		return {UINT32_MAX, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaIfaceRpc::removeExtRadioWorkInternal(uint32_t id)
@@ -1470,9 +1458,9 @@ ndk::ScopedAStatus StaIfaceRpc::removeExtRadioWorkInternal(uint32_t id)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_REMOVE_EXT_RADIO_WORK_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_REMOVE_EXT_RADIO_WORK_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: remove ext radio work fail");
 
@@ -1489,9 +1477,9 @@ ndk::ScopedAStatus StaIfaceRpc::enableAutoReconnectInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_ENABLE_AUTO_RECONNECT_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_ENABLE_AUTO_RECONNECT_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: enable auto reconnect fail");
 
@@ -1509,15 +1497,18 @@ StaIfaceRpc::addDppPeerUriInternal(const std::string& uri)
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	AddDppPeerUriCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_IFACE_ADD_DPP_PEER_URI_REQ, payload,
-		param, &SupplicantStaIfaceParseAddDppPeerUriCfm);
-	if (!status.isOk())
+		instance_id_);
+	if (!response || !SupplicantStaIfaceParseAddDppPeerUriCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: add dpp peer uri fail");
+		return {-1, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 #endif
 	return {-1, 
 		SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
@@ -1534,9 +1525,8 @@ ndk::ScopedAStatus StaIfaceRpc::removeDppUriInternal(uint32_t bootstrap_id)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_REMOVE_DPP_URI_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_REMOVE_DPP_URI_REQ, payload, instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: remove dpp uri fail");
 
@@ -1562,16 +1552,19 @@ StaIfaceRpc::startDppConfiguratorInitiatorInternal(
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	StartDppConfiguratorInitiatorCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_IFACE_START_DPP_CONFIGURATOR_INITIATOR_REQ,
-		payload, param,
-		&SupplicantStaIfaceParseStartDppConfiguratorInitiatorCfm);
-	if (!status.isOk())
+		payload, instance_id_);
+	if (!response ||
+		!SupplicantStaIfaceParseStartDppConfiguratorInitiatorCfm(
+			response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: start dpp configurator initiator fail");
+		return {std::vector<uint8_t>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {std::move(param.result), std::move(status)};
+	return {std::move(param.result), SupplicantParam2NdkStatus(param.status)};
 #endif
 	return {std::vector<uint8_t>(),
 		SupplicantCreateStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
@@ -1588,9 +1581,9 @@ ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeInitiatorInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_START_DPP_ENROLLEE_INITIATOR_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_START_DPP_ENROLLEE_INITIATOR_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: start dpp enrollee initiator fail");
 
@@ -1602,10 +1595,9 @@ ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeInitiatorInternal(
 ndk::ScopedAStatus StaIfaceRpc::stopDppInitiatorInternal()
 {
 #ifdef CONFIG_RPC_DPP
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_STOP_DPP_INITIATOR_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_STOP_DPP_INITIATOR_REQ,
+		std::vector<uint8_t>(), instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: stop dpp initiator fail");
 
@@ -1631,16 +1623,19 @@ StaIfaceRpc::generateDppBootstrapInfoForResponderInternal(
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	GenerateDppBootstrapInfoForResponderCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_IFACE_GENERATE_DPP_BOOTSTRAP_INFO_FOR_RESPONDER_REQ,
-		payload, param,
-		&SupplicantStaIfaceParseGenerateDppBootstrapInfoForResponderCfm);
-	if (!status.isOk())
+		payload, instance_id_);
+	if (!response ||
+		!SupplicantStaIfaceParseGenerateDppBootstrapInfoForResponderCfm(
+			response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: gen dpp bootstrap info for responder fail");
+		return {bootstrap_info, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 #else
 	return {bootstrap_info,
 		SupplicantCreateStatus(
@@ -1660,9 +1655,9 @@ ndk::ScopedAStatus StaIfaceRpc::startDppEnrolleeResponderInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_START_DPP_ENROLLEE_RESPONDER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_START_DPP_ENROLLEE_RESPONDER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: start dpp enrollee responder fail");
 
@@ -1685,9 +1680,9 @@ ndk::ScopedAStatus StaIfaceRpc::stopDppResponderInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_STOP_DPP_RESPONDER_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_STOP_DPP_RESPONDER_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: stop DPP responder fail");
 
@@ -1716,10 +1711,9 @@ ndk::ScopedAStatus StaIfaceRpc::generateSelfDppConfigurationInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
 		SUPPLICANT_STA_IFACE_GENERATE_SELF_DPP_CONFIGURATION_REQ,
-		payload);
+		payload, instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: generate self DPP config fail");
 
@@ -1733,34 +1727,35 @@ ndk::ScopedAStatus StaIfaceRpc::generateSelfDppConfigurationInternal(
 std::pair<ConnectionCapabilities, ndk::ScopedAStatus>
 StaIfaceRpc::getConnectionCapabilitiesInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
 	GetConnectionCapabilitiesCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_GET_CONNECTION_CAPABILITIES_REQ, payload,
-		param, &SupplicantStaIfaceParseGetConnectionCapabilitiesCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_GET_CONNECTION_CAPABILITIES_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseGetConnectionCapabilitiesCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get connection capabilities fail");
+		return {ConnectionCapabilities(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<WpaDriverCapabilitiesMask, ndk::ScopedAStatus>
 StaIfaceRpc::getWpaDriverCapabilitiesInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-
 	GetWpaDriverCapabilitiesCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_GET_WPA_DRIVER_CAPABILITIES_REQ, payload,
-		param, &SupplicantStaIfaceParseGetWpaDriverCapabilitiesCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_GET_WPA_DRIVER_CAPABILITIES_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseGetWpaDriverCapabilitiesCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get wpa driver capabilities fail");
+		return {WpaDriverCapabilitiesMask::MBO, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	ALOGD("Driver capability mask: 0x%x", param.result);
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaIfaceRpc::setMboCellularDataStatusInternal(bool available)
@@ -1774,9 +1769,9 @@ ndk::ScopedAStatus StaIfaceRpc::setMboCellularDataStatusInternal(bool available)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_MBO_CELLULAR_DATA_STATUS_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_MBO_CELLULAR_DATA_STATUS_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set MBO cellular data status fail");
 
@@ -1790,16 +1785,18 @@ ndk::ScopedAStatus StaIfaceRpc::setMboCellularDataStatusInternal(bool available)
 std::pair<KeyMgmtMask, ndk::ScopedAStatus>
 StaIfaceRpc::getKeyMgmtCapabilitiesInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	GetKeyMgmtCapabilitiesCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_GET_KEY_MGMT_CAPABILITIES_REQ, payload,
-		param, &SupplicantStaIfaceParseGetKeyMgmtCapabilitiesCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_GET_KEY_MGMT_CAPABILITIES_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseGetKeyMgmtCapabilitiesCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get key mgmt capabilities fail");
+		return {KeyMgmtMask::WPA_EAP, SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 ndk::ScopedAStatus StaIfaceRpc::setQosPolicyFeatureEnabledInternal(bool enable)
@@ -1812,9 +1809,9 @@ ndk::ScopedAStatus StaIfaceRpc::setQosPolicyFeatureEnabledInternal(bool enable)
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SET_QOS_POLICY_FEATURE_ENABLED_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SET_QOS_POLICY_FEATURE_ENABLED_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: set Qos policy feature enabled fail");
 
@@ -1834,9 +1831,9 @@ ndk::ScopedAStatus StaIfaceRpc::sendQosPolicyResponseInternal(
 			SupplicantStatusCode::FAILURE_ARGS_INVALID);
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_SEND_QOS_POLICY_RESPONSE_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_SEND_QOS_POLICY_RESPONSE_REQ, payload,
+		instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: send Qos policy response fail");
 
@@ -1845,10 +1842,9 @@ ndk::ScopedAStatus StaIfaceRpc::sendQosPolicyResponseInternal(
 
 ndk::ScopedAStatus StaIfaceRpc::removeAllQosPoliciesInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyStatus(
-		SUPPLICANT_STA_IFACE_REMOVE_ALL_QOS_POLICIES_REQ, payload);
+	ndk::ScopedAStatus status = SupplicantSendRequestAndRecvReplyStatus(
+		SUPPLICANT_STA_IFACE_REMOVE_ALL_QOS_POLICIES_REQ,
+		std::vector<uint8_t>(), instance_id_);
 	if (!status.isOk())
 		ALOGE("RPC: remove all Qos policies fail");
 
@@ -1858,31 +1854,35 @@ ndk::ScopedAStatus StaIfaceRpc::removeAllQosPoliciesInternal()
 std::pair<MloLinksInfo, ndk::ScopedAStatus>
 StaIfaceRpc::getConnectionMloLinksInfoInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	GetConnectionMloLinksInfoCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_GET_CONNECTION_MLO_LINKS_INFO_REQ, payload,
-		param, &SupplicantStaIfaceParseGetConnectionMloLinksInfoCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_GET_CONNECTION_MLO_LINKS_INFO_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseGetConnectionMloLinksInfoCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get connection MLO links info fail");
+		return {MloLinksInfo(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+        }
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<SignalPollResult>, ndk::ScopedAStatus>
 StaIfaceRpc::getSignalPollResultsInternal()
 {
-	std::vector<uint8_t> payload;
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	GetSignalPollResultsCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_GET_SIGNAL_POLL_RESULTS_REQ, payload,
-		param, &SupplicantStaIfaceParseGetSignalPollResultsCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_GET_SIGNAL_POLL_RESULTS_REQ,
+		std::vector<uint8_t>(), instance_id_);
+	if (!response || !SupplicantStaIfaceParseGetSignalPollResultsCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: get signal poll results fail");
+		return {std::vector<SignalPollResult>(), SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 /**
@@ -1902,15 +1902,19 @@ StaIfaceRpc::addQosPolicyRequestForScsInternal(
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	AddQosPolicyRequestForScsCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
-		SUPPLICANT_STA_IFACE_ADD_QOS_POLICY_REQUEST_FOR_SCS_REQ, payload,
-		param, &SupplicantStaIfaceParseAddQosPolicyRequestForScsCfm);
-	if (!status.isOk())
+	auto response = SupplicantSendRequestAndRecvReply(
+		SUPPLICANT_STA_IFACE_ADD_QOS_POLICY_REQUEST_FOR_SCS_REQ,
+		payload, instance_id_);
+	if (!response || !SupplicantStaIfaceParseAddQosPolicyRequestForScsCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: add Qos policy req for scs fail");
+		return {std::vector<QosPolicyScsRequestStatus>(),
+			SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 std::pair<std::vector<QosPolicyScsRequestStatus>, ndk::ScopedAStatus>
@@ -1926,15 +1930,19 @@ StaIfaceRpc::removeQosPolicyForScsInternal(
 				SupplicantStatusCode::FAILURE_ARGS_INVALID)};
 	}
 
-	ADD_INT32_TO_VECTOR(instance_id_, payload);
 	RemoveQosPolicyForScsCfmStaIfaceParam param;
-	ndk::ScopedAStatus status = SupplicantSendMessageAndRecvReplyResult(
+	auto response = SupplicantSendRequestAndRecvReply(
 		SUPPLICANT_STA_IFACE_REMOVE_QOS_POLICY_FOR_SCS_REQ, payload,
-		param, &SupplicantStaIfaceParseRemoveQosPolicyForScsCfm);
-	if (!status.isOk())
+		instance_id_);
+	if (!response || !SupplicantStaIfaceParseRemoveQosPolicyForScsCfm(
+		response->getData(), response->getLength(), param)) {
 		ALOGE("RPC: remove Qos policy for scs fail");
+		return {std::vector<QosPolicyScsRequestStatus>(),
+			SupplicantCreateStatus(
+				SupplicantStatusCode::FAILURE_NETWORK_UNKNOWN)};
+	}
 
-	return {param.result, std::move(status)};
+	return {param.result, SupplicantParam2NdkStatus(param.status)};
 }
 
 }  // namespace supplicant
