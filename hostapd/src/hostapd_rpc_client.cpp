@@ -26,10 +26,14 @@ using qti::hal::rpc::SomeipClient;
 using qti::hal::rpc::SomeipContext;
 using qti::hal::rpc::SomeipMessage;
 
-static uint16_t HOSTAPD_INSTANCE_ID = 0x4440;
+static uint16_t HOSTAPD_INSTANCE_ID_DEFAULT = 0x4440;
+static uint16_t HOSTAPD_INSTANCE_ID_CEM = 0x4441;
+static uint16_t instance_id;
 static uint16_t HOSTAPD_EVNTGROUP_ID = 0xDDD0;
 static const std::string HOSTAPD_SOMEIP_CLIENT_NAME =
 	"hostapd_someip_client";
+static const std::string HOSTAPD_CEM_SOMEIP_CLIENT_NAME =
+	"hostapd_cem_someip_client";
 
 static std::shared_ptr<SomeipClient> client;
 static std::vector<uint16_t> events;
@@ -60,8 +64,13 @@ static bool HostapdRegisterAidlService()
 		return false;
 
 	ALOGD("Add service");
+#ifdef CONFIG_HOSTAPD_RPC_CEM
+	std::string instance = std::string() +
+		HostapdRpc::descriptor + "/cem";
+#else
 	std::string instance = std::string() +
 		HostapdRpc::descriptor + "/default";
+#endif
 	if (AServiceManager_addService(
 		hostapd_aidl_service->asBinder().get(),
 		instance.c_str()) != STATUS_OK) {
@@ -81,8 +90,13 @@ static bool HostapdRegisterVendorAidlService()
 		return false;
 
 	ALOGD("Add vendor service");
+#ifdef CONFIG_HOSTAPD_RPC_CEM
+	std::string vendor_instance = std::string() +
+		HostapdVendorRpc::descriptor + "/cem";
+#else
 	std::string vendor_instance = std::string() +
 		HostapdVendorRpc::descriptor + "/default";
+#endif
 	if (AServiceManager_addService(
 		hostapd_vendor_aidl_service->asBinder().get(),
 		vendor_instance.c_str()) != STATUS_OK) {
@@ -163,20 +177,39 @@ ndk::ScopedAStatus HostapdCreateStatus(HostapdStatusCode code,
 	return HostapdCreateStatus(static_cast<int32_t>(code), description);
 }
 
+static uint16_t getSomeipInstanceId()
+{
+#ifdef CONFIG_HOSTAPD_RPC_CEM
+	return HOSTAPD_INSTANCE_ID_CEM;
+#else
+	return HOSTAPD_INSTANCE_ID_DEFAULT;
+#endif
+}
+
+static std::string getSomeipAppName()
+{
+#ifdef CONFIG_HOSTAPD_RPC_CEM
+	return HOSTAPD_CEM_SOMEIP_CLIENT_NAME;
+#else
+	return HOSTAPD_SOMEIP_CLIENT_NAME;
+#endif
+}
+
 bool HostapdSomeipClientInit()
 {
 	HostapdSomeipInitEvents();
 
 	SomeipCallback callback(&HostapdRpcAvailabilityHandler,
 		&HostapdRpcMessageHandler);
+	instance_id = getSomeipInstanceId();
 	SomeipContext context(WIFI_HOSTAPD_SERVICE_ID,
-		HOSTAPD_INSTANCE_ID, HOSTAPD_EVNTGROUP_ID, events);
+		instance_id, HOSTAPD_EVNTGROUP_ID, events);
 
 	Someip::setup(callback);
 	client = std::make_shared<SomeipClient>(
-		HOSTAPD_SOMEIP_CLIENT_NAME, context);
+		getSomeipAppName(), context);
 	if (!client) {
-		ALOGE("Hostapd rpc client init fail");
+		ALOGE("Hostapd rpc client[%s] init fail", getSomeipAppName().c_str());
 		Someip::destroy();
 		return false;
 	}
@@ -236,7 +269,7 @@ std::shared_ptr<SomeipMessage> HostapdSendRequestAndRecvReply(
 
 	auto request = std::make_shared<SomeipMessage>(
 		SomeipMessage::createRequest(WIFI_HOSTAPD_SERVICE_ID,
-			HOSTAPD_INSTANCE_ID, method_id, payload, true));
+			instance_id, method_id, payload, true));
 	return client->sendRequestAndWaitForReply(request);
 }
 
