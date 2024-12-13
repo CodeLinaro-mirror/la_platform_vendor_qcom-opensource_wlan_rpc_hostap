@@ -473,6 +473,28 @@ int AidlRpcManager::unregisterNetwork(IfaceType type,
 	return 0;
 }
 
+int AidlRpcManager::unregisterAllNetworkOnInterface(IfaceType type,
+	const std::string& ifname) {
+	std::string prefix = ifname + "_";
+	for (auto it = sta_network_object_map_.begin(); it != sta_network_object_map_.end();) {
+		if (it->first.find(prefix) == 0) {
+			std::string key = it->first;
+			//remove key from sta_network_object_map_
+			it->second->invalidate();
+			it = sta_network_object_map_.erase(it);
+			ALOGD("unregister STA network: %s", key.c_str());
+			if (removeAllCallbackAidlObjectsFromMap(
+				death_notifier_, key, sta_network_callbacks_map_)) {
+				ALOGE("Failed to remove STA network: %s callback", key.c_str());
+				return 1;
+			}
+		} else {
+			++it;
+		}
+	}
+	return 0;
+}
+
 void AidlRpcManager::callWithEachSupplicantCallback(
 	const std::function<ndk::ScopedAStatus(
 		std::shared_ptr<ISupplicantCallback>)> &method)
