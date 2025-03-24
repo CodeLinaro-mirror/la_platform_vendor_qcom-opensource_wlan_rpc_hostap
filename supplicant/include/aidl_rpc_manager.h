@@ -98,6 +98,7 @@ public:
 		int32_t network_id);
 	int unregisterNetwork(IfaceType type, const std::string& ifname,
 		int32_t network_id);
+	int unregisterAllNetworkOnInterface(IfaceType type, const std::string& ifname);
 	void callWithEachSupplicantCallback(
 		const std::function<ndk::ScopedAStatus(
 			std::shared_ptr<ISupplicantCallback>)> &method);
