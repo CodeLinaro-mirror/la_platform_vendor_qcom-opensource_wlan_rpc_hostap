@@ -499,6 +499,16 @@ ndk::ScopedAStatus SupplicantRpc::removeInterfaceInternal(
 	}
 
 	AidlRpcManager *manager = AidlRpcManager::getInstance();
+
+	if(!manager ||
+		manager->unregisterAllNetworkOnInterface(
+			iface_info.type, iface_info.name)) {
+		ALOGE("fail to unregister All network on interface %s",
+			iface_info.toString().c_str());
+		return SupplicantCreateStatus(
+			SupplicantStatusCode::FAILURE_IFACE_INVALID);
+	}
+
 	if (!manager ||
 		manager->unregisterInterface(
 			iface_info.type, iface_info.name)) {
