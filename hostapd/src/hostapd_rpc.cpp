@@ -136,7 +136,7 @@ void HostapdRpc::callWithEachCallback(
 	}
 
 	return HostapdSendMessageAndRecvReplyStatus(
-		HOSTAPD_ADD_ACCESS_POINT_REQ, payload);
+		HOSTAPD_ADD_ACCESS_POINT_REQ, payload, 2500);
 }
 
 ::ndk::ScopedAStatus HostapdRpc::removeAccessPointInternal(

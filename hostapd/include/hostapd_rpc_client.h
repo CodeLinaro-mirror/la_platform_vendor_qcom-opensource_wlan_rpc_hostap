@@ -43,10 +43,10 @@ std::shared_ptr<HostapdVendorRpc> HostapdGetVendorAidlService();
 
 std::shared_ptr<qti::hal::rpc::SomeipMessage>
 	HostapdSendRequestAndRecvReply(uint16_t method_id,
-		const std::vector<uint8_t>& payload);
+		const std::vector<uint8_t>& payload, uint32_t timeout = 500);
 
 ndk::ScopedAStatus HostapdSendMessageAndRecvReplyStatus(uint16_t method_id,
-	const std::vector<uint8_t>& payload);
+	const std::vector<uint8_t>& payload, uint32_t timeout = 500);
 
 template <typename ParamType>
 ndk::ScopedAStatus HostapdSendMessageAndRecvReplyResult(uint16_t method_id,

@@ -262,7 +262,7 @@ std::shared_ptr<HostapdVendorRpc> HostapdGetVendorAidlService()
 #endif
 
 std::shared_ptr<SomeipMessage> HostapdSendRequestAndRecvReply(
-	uint16_t method_id, const std::vector<uint8_t>& payload)
+	uint16_t method_id, const std::vector<uint8_t>& payload, uint32_t timeout)
 {
 	if (!client)
 		return nullptr;
@@ -270,13 +270,13 @@ std::shared_ptr<SomeipMessage> HostapdSendRequestAndRecvReply(
 	auto request = std::make_shared<SomeipMessage>(
 		SomeipMessage::createRequest(WIFI_HOSTAPD_SERVICE_ID,
 			instance_id, method_id, payload, true));
-	return client->sendRequestAndWaitForReply(request);
+	return client->sendRequestAndWaitForReply(request, timeout);
 }
 
 ndk::ScopedAStatus HostapdSendMessageAndRecvReplyStatus(uint16_t method_id,
-	const std::vector<uint8_t>& payload)
+	const std::vector<uint8_t>& payload, uint32_t timeout)
 {
-	auto resp = HostapdSendRequestAndRecvReply(method_id, payload);
+	auto resp = HostapdSendRequestAndRecvReply(method_id, payload, timeout);
 	if (!resp)
 		return HostapdCreateStatus(HostapdStatusCode::FAILURE_UNKNOWN);
 
